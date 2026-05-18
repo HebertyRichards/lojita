@@ -1,7 +1,11 @@
 "use client";
 
-import { trpc } from "@/trpc/client";
+import { useQuery } from "@tanstack/react-query";
+import { getFeaturedProducts } from "@/services/products";
 
 export function useFeaturedProducts() {
-  return trpc.products.featured.useQuery();
+  return useQuery({
+    queryKey: ["products", "featured"],
+    queryFn: getFeaturedProducts,
+  });
 }

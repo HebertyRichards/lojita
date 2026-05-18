@@ -1,4 +1,4 @@
-import type { Category } from "@/types";
+import type { Category } from "@/schemas/category";
 
 type CategoryBadgeProps = {
   category: Category;

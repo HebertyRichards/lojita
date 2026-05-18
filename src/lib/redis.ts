@@ -36,7 +36,6 @@ export async function setCached<T>(
   try {
     await client.set(key, JSON.stringify(value), "EX", ttlSeconds);
   } catch {
-    // redis failure não bloqueia o fluxo
   }
 }
 
@@ -46,7 +45,6 @@ export async function deleteCached(key: string): Promise<void> {
   try {
     await client.del(key);
   } catch {
-    // silent
   }
 }
 

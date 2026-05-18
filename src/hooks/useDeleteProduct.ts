@@ -1,12 +1,12 @@
 "use client";
 
-import { trpc } from "@/trpc/client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { deleteProduct } from "@/services/products";
 
 export function useDeleteProduct() {
-  const utils = trpc.useUtils();
-  return trpc.products.delete.useMutation({
-    onSuccess: () => {
-      void utils.products.list.invalidate();
-    },
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id }: { id: string }) => deleteProduct(id),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["products", "list"] }),
   });
 }

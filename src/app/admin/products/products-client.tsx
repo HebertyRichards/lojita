@@ -23,7 +23,7 @@ import { ProductForm } from "@/components/products/ProductForm";
 import { useProducts } from "@/hooks/useProducts";
 import { useDeleteProduct } from "@/hooks/useDeleteProduct";
 import { formatCurrency } from "@/lib/utils";
-import type { Product } from "@/types";
+import type { Product } from "@/schemas/product";
 
 export function AdminProductsClient() {
   const [editProduct, setEditProduct] = useState<Product | null>(null);

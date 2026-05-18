@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CategoryBadge } from "@/components/categories/CategoryBadge";
 import { formatCurrency } from "@/lib/utils";
-import type { Product } from "@/types";
+import type { Product } from "@/schemas/product";
 
 type ProductCardProps = {
   product: Product;

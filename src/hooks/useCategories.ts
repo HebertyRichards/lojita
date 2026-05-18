@@ -1,7 +1,11 @@
 "use client";
 
-import { trpc } from "@/trpc/client";
+import { useQuery } from "@tanstack/react-query";
+import { getCategories } from "@/services/categories";
 
 export function useCategories() {
-  return trpc.categories.list.useQuery();
+  return useQuery({
+    queryKey: ["categories"],
+    queryFn: getCategories,
+  });
 }

@@ -1,20 +1,18 @@
 "use client";
 
 import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { ProductGrid } from "@/components/products/ProductGrid";
 import { ProductSearch } from "@/components/products/ProductSearch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProducts } from "@/hooks/useProducts";
 
-type ProductsClientProps = {
-  searchParams: { search?: string; categoryId?: string; page?: string };
-};
-
-function ProductsContent({ searchParams }: ProductsClientProps) {
+function ProductsContent() {
+  const searchParams = useSearchParams();
   const { data, isLoading } = useProducts({
-    search: searchParams.search,
-    categoryId: searchParams.categoryId,
-    page: searchParams.page ? Number(searchParams.page) : 1,
+    search: searchParams.get("search") ?? undefined,
+    categoryId: searchParams.get("categoryId") ?? undefined,
+    page: searchParams.get("page") ? Number(searchParams.get("page")) : 1,
   });
 
   if (isLoading) {
@@ -40,7 +38,7 @@ function ProductsContent({ searchParams }: ProductsClientProps) {
   );
 }
 
-export function ProductsClient({ searchParams }: ProductsClientProps) {
+export function ProductsClient() {
   return (
     <div className="container mx-auto px-4 py-8 space-y-8">
       <div className="space-y-4">
@@ -49,7 +47,9 @@ export function ProductsClient({ searchParams }: ProductsClientProps) {
           <ProductSearch />
         </Suspense>
       </div>
-      <ProductsContent searchParams={searchParams} />
+      <Suspense>
+        <ProductsContent />
+      </Suspense>
     </div>
   );
 }

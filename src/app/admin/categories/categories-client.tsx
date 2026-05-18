@@ -6,14 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCategories } from "@/hooks/useCategories";
-import { trpc } from "@/trpc/client";
+import { useCreateCategory } from "@/hooks/useCreateCategory";
 
 export function AdminCategoriesClient() {
   const { data: categories, isLoading } = useCategories();
-  const utils = trpc.useUtils();
-  const createCategory = trpc.categories.create.useMutation({
-    onSuccess: () => void utils.categories.list.invalidate(),
-  });
+  const createCategory = useCreateCategory();
   const [isPending, startTransition] = useTransition();
 
   function handleCreate(formData: FormData) {

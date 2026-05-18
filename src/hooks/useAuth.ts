@@ -1,15 +1,46 @@
 "use client";
 
-import { trpc } from "@/trpc/client";
+import { useMutation } from "@tanstack/react-query";
+import { login, register, logout, changePassword } from "@/services/auth";
+import { useTokenManager } from "./useTokenManager";
+import type { ChangePasswordInput, LoginInput, RegisterInput } from "@/schemas/auth";
 
 export function useLogin() {
-  return trpc.auth.login.useMutation();
+  const { persistAuth } = useTokenManager();
+  return useMutation({
+    mutationFn: async (data: LoginInput) => {
+      const { accessToken } = await login(data);
+      await persistAuth(accessToken);
+    },
+  });
 }
 
 export function useRegister() {
-  return trpc.auth.register.useMutation();
+  const { persistAuth } = useTokenManager();
+  return useMutation({
+    mutationFn: async (data: RegisterInput) => {
+      await register(data);
+      const { accessToken } = await login({
+        email: data.email,
+        password: data.password,
+      });
+      await persistAuth(accessToken);
+    },
+  });
 }
 
 export function useLogout() {
-  return trpc.auth.logout.useMutation();
+  const { clearSession } = useTokenManager();
+  return useMutation({
+    mutationFn: async () => {
+      await logout();
+      await clearSession();
+    },
+  });
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (data: ChangePasswordInput) => changePassword(data),
+  });
 }

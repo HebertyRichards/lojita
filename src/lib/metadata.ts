@@ -25,6 +25,12 @@ const metadataMap: Record<string, PageMetadata> = {
   "/admin/categories": {
     title: "Admin — Categorias",
   },
+  "/login": {
+    title: "Entrar — Loja",
+  },
+  "/register": {
+    title: "Criar conta — Loja",
+  },
 };
 
 const defaultMetadata: PageMetadata = {
@@ -43,6 +49,6 @@ export function getPageMetadata(pathname: string): Metadata {
 
 export const siteMetadata = {
   name: "Loja",
-  url: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+  url: process.env.NEXT_PUBLIC_APP_URL,
   description: "E-commerce com os melhores produtos",
 } as const;

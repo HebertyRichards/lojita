@@ -1,7 +1,11 @@
 "use client";
 
-import { trpc } from "@/trpc/client";
+import { useQuery } from "@tanstack/react-query";
+import { getProductBySlug } from "@/services/products";
 
 export function useProductBySlug(slug: string) {
-  return trpc.products.bySlug.useQuery({ slug });
+  return useQuery({
+    queryKey: ["products", "slug", slug],
+    queryFn: () => getProductBySlug(slug),
+  });
 }

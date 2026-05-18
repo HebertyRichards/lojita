@@ -1,0 +1,39 @@
+import { NextRequest, NextResponse } from "next/server";
+
+const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:8000";
+
+const COOKIE_BASE = {
+  path: "/",
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  httpOnly: true,
+};
+
+export async function GET(req: NextRequest) {
+  const token = req.cookies.get("access_token")?.value;
+  if (!token) return NextResponse.json(null, { status: 401 });
+
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return NextResponse.json(null, { status: res.status });
+    const data: unknown = await res.json();
+    return NextResponse.json(data);
+  } catch {
+    return NextResponse.json(null, { status: 503 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  const { accessToken } = (await req.json()) as { accessToken: string };
+  const res = NextResponse.json({ ok: true });
+  res.cookies.set("access_token", accessToken, { ...COOKIE_BASE, maxAge: 30 * 60 });
+  return res;
+}
+
+export async function DELETE() {
+  const res = NextResponse.json({ ok: true });
+  res.cookies.delete("access_token");
+  return res;
+}

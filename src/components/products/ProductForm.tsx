@@ -21,7 +21,7 @@ import {
 import { useCategories } from "@/hooks/useCategories";
 import { useCreateProduct } from "@/hooks/useCreateProduct";
 import { useUpdateProduct } from "@/hooks/useUpdateProduct";
-import type { Product, ProductCreate } from "@/types";
+import type { Product, ProductCreate } from "@/schemas/product";
 
 type ProductFormProps = {
   product?: Product;

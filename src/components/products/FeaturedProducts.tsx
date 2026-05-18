@@ -1,5 +1,5 @@
 import { ProductCard } from "./ProductCard";
-import type { Product } from "@/types";
+import type { Product } from "@/schemas/product";
 
 type FeaturedProductsProps = {
   products: Product[];

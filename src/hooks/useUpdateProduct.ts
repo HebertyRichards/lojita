@@ -1,13 +1,14 @@
 "use client";
 
-import { trpc } from "@/trpc/client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { updateProduct } from "@/services/products";
+import type { ProductUpdate } from "@/schemas/product";
 
 export function useUpdateProduct() {
-  const utils = trpc.useUtils();
-  return trpc.products.update.useMutation({
-    onSuccess: () => {
-      void utils.products.list.invalidate();
-      void utils.products.featured.invalidate();
-    },
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: ProductUpdate }) =>
+      updateProduct(id, data),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["products"] }),
   });
 }
