@@ -9,11 +9,11 @@ export async function fetchSession(): Promise<SessionUser | null> {
   return parsed.success ? parsed.data : null;
 }
 
-export async function setSession(accessToken: string): Promise<void> {
+export async function setSession(accessToken: string, refreshToken?: string): Promise<void> {
   await fetch("/api/auth/session", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ accessToken }),
+    body: JSON.stringify({ accessToken, refreshToken }),
   });
 }
 

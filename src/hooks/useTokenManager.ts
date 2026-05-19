@@ -6,8 +6,8 @@ import { setSession, deleteSession } from "@/services/session";
 export function useTokenManager() {
   const { invalidate, clearCache } = useAuthContext();
 
-  async function persistAuth(accessToken: string): Promise<void> {
-    await setSession(accessToken);
+  async function persistAuth(accessToken: string, refreshToken?: string): Promise<void> {
+    await setSession(accessToken, refreshToken);
     await invalidate();
   }
 

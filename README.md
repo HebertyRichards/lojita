@@ -1,6 +1,6 @@
 # Loja — Frontend
 
-E-commerce frontend built with Next.js 16, React 19, tRPC 11, and TanStack Query 5.
+Frontend de e-commerce construído com Next.js 16 e React 19.
 
 ## Tech Stack
 
@@ -8,103 +8,134 @@ E-commerce frontend built with Next.js 16, React 19, tRPC 11, and TanStack Query
 |---|---|
 | Framework | Next.js 16 (App Router) |
 | UI | React 19 |
-| Language | TypeScript strict — no `any`, no type assertions |
-| Validation / Types | Zod 4 — schemas are the single source of types |
-| RPC | tRPC 11 + superjson |
-| Server state | TanStack Query 5 via `@trpc/react-query` |
-| Components | shadcn/ui (Base UI variant) |
-| Styling | Tailwind CSS v4 |
-| Cache | Redis — optional via `REDIS_ENABLED` |
+| Linguagem | TypeScript strict — sem `any`, sem type assertions |
+| Validação / Tipos | Zod 4 — schemas são a única fonte de tipos |
+| Server state | TanStack Query 5 |
+| Componentes | shadcn/ui (Base UI variant) |
+| Estilização | Tailwind CSS v4 + design tokens oklch |
+| Auth | Cookies HTTP-only gerenciados pelo backend (Supabase Auth) |
 
-## Prerequisites
+## Pré-requisitos
 
 - Node.js 20+
 - pnpm 9+
-- Backend running (see [projetinho-backend](../projetinho-backend))
+- Backend rodando (ver [projetinho-backend](../projetinho-backend))
 
-## Getting Started
+## Setup
 
 ```bash
 pnpm install
-cp .env.example .env.local   # fill in values
+cp .env.example .env.local   # preencher variáveis abaixo
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Abra [http://localhost:3000](http://localhost:3000).
 
-## Environment Variables
+## Variáveis de Ambiente
 
-| Variable | Description |
+| Variável | Descrição |
 |---|---|
-| `NEXT_PUBLIC_APP_URL` | Public URL of this app |
-| `BACKEND_URL` | Real backend URL — server-only, never exposed to client |
-| `REDIS_URL` | Redis connection string |
-| `REDIS_ENABLED` | `true` / `false` — toggle Redis cache |
+| `BACKEND_URL` | URL do backend — apenas server-side, nunca exposta ao cliente |
 
-`BACKEND_URL` is only used by `proxy.ts`. All backend calls from services go through `/api/backend/*` which the proxy rewrites at the edge.
+`BACKEND_URL` é usada exclusivamente pelo proxy `/api/backend/[...path]`.  
+Todo request do browser passa por esse proxy, que injeta o token do cookie como Bearer.
 
 ## Scripts
 
 ```bash
-pnpm dev      # development server with hot reload
-pnpm build    # production build
-pnpm start    # production server
+pnpm dev      # servidor de desenvolvimento com hot reload
+pnpm build    # build de produção
+pnpm start    # servidor de produção
 pnpm check    # tsc --noEmit && next lint
 ```
 
-`pnpm check` rules:
-- TypeScript errors → **error**
-- Unused vars / functions → **warning**
-- Bad React / TS practices → **error**
-
-## Project Structure
+## Estrutura
 
 ```
 src/
-├── app/                # Pages (App Router)
-│   ├── page.tsx        # async Server Component → renders home-client.tsx
-│   ├── products/       # Product listing
-│   ├── admin/          # Admin area (guarded by proxy.ts)
-│   └── api/trpc/       # tRPC HTTP handler
-├── providers/          # TanStack Query + tRPC provider
-├── schemas/            # Zod schemas — only source of types
+├── app/                         # Páginas (App Router)
+│   ├── page.tsx                 # Server Component → home-client.tsx
+│   ├── products/                # Listagem de produtos
+│   ├── admin/                   # Área admin (guards no middleware)
+│   ├── reset-password/          # Redefinição de senha via link
+│   └── api/
+│       ├── auth/session/        # GET/POST/DELETE — gerencia cookies de auth
+│       └── backend/[...path]/   # Proxy reverso → FastAPI
+├── schemas/                     # Zod schemas — única fonte de tipos
 │   ├── product.ts
 │   ├── category.ts
 │   └── auth.ts
-├── services/
-│   ├── http.ts         # Base HTTP client — get/post/put/delete + 3-attempt retry
+├── services/                    # Funções de acesso à API
+│   ├── auth.ts                  # login, register, logout, recoverPassword
+│   ├── session.ts               # setSession, getSession
 │   ├── products.ts
-│   ├── categories.ts
-│   ├── auth.ts         # Centralized auth (login, register, logout)
-│   └── main.ts         # Service registry consumed by tRPC routers
-├── trpc/               # tRPC init, context, routers
-├── hooks/              # TanStack Query hooks via tRPC
-├── components/         # shadcn/ui + domain components
+│   └── categories.ts
+├── hooks/                       # TanStack Query hooks
+├── components/
+│   ├── layout/
+│   │   ├── AuthModal.tsx        # Login / registro / recuperação de senha
+│   │   └── Header.tsx
+│   └── ui/                     # shadcn/ui + componentes de domínio
 └── lib/
-    ├── api.ts          # backendPath() — routes calls through /api/backend/*
-    └── metadata.ts     # Per-page metadata service
-proxy.ts                # Route guard (/admin) + backend rewrite — Next.js 16
+    ├── api.ts                   # backendPath() — SSR direto, browser via proxy
+    └── metadata.ts              # Metadados por página
+middleware.ts                    # Guard /admin + rewrite de /api/backend
 ```
 
-## Architecture
+## Arquitetura
 
-**Request flow:**
+**Fluxo de request:**
 
 ```
 Browser
-  └── tRPC client → /api/trpc
-        └── tRPC router → services/main.ts
-              └── http.ts (retry ×3)
-                    └── /api/backend/api/... → proxy.ts → FastAPI
+  └── fetch → /api/backend/api/...
+        └── middleware.ts (proxy)
+              └── injeta sb-access-token como Bearer
+                    └── FastAPI
 ```
 
-**Page pattern** — every route has two files:
-- `page.tsx` — async Server Component, exports `metadata`, renders one client component
-- `xxx-client.tsx` — `"use client"`, owns all UI and state
+**SSR vs browser:**
 
-**Schema-first** — no `types/` folder. Every type comes from `z.infer<typeof schema>`. tRPC routers import Zod schemas directly for input validation.
+```typescript
+// lib/api.ts
+backendPath("/api/products")
+  // server: process.env.BACKEND_URL + "/api/products"  (direto)
+  // browser: "/api/backend/api/products"               (pelo proxy)
+```
 
-**Retry logic** — `http.ts` retries failed requests up to 3 times sequentially. 4xx responses stop immediately (client errors won't benefit from retrying). After 3 failures the last error is thrown.
+**Schema-first** — sem pasta `types/`. Todo tipo vem de `z.infer<typeof schema>`.
+
+**Padrão de página** — cada rota tem dois arquivos:
+- `page.tsx` — Server Component assíncrono, exporta `metadata`
+- `*-client.tsx` — `"use client"`, dono de toda UI e estado
+
+## Auth
+
+Fluxo baseado em cookies HTTP-only — o browser nunca vê os tokens.
+
+```
+Login
+  └── POST /api/auth/login (backend)
+        └── retorna { accessToken, refreshToken }
+              └── POST /api/auth/session (Next.js)
+                    └── seta sb-access-token (1h) + sb-refresh-token (30d)
+
+Request autenticado
+  └── browser envia cookie automaticamente
+        └── proxy lê sb-access-token → Authorization: Bearer <token>
+              └── backend valida com Supabase Auth
+```
+
+Recuperação de senha: o backend envia e-mail com link `/reset-password?access_token=...`.  
+Não há entrada manual de código — fluxo 100% link-based.
+
+## Roles
+
+| Role | Acesso no frontend |
+|---|---|
+| `CUSTOMER` | Loja pública |
+| `ADMIN` | Loja + painel `/admin` |
+| `FOUNDER` | Loja + painel `/admin` + gestão de usuários |
 
 ## Deploy
 
@@ -114,6 +145,4 @@ Target: **Vercel**
 pnpm build
 ```
 
-Set all env variables in the Vercel dashboard. Point `BACKEND_URL` to the Railway backend URL.
-
-For full architecture and implementation details see [especificacoes.md](./especificacoes.md).
+Configure `BACKEND_URL` no painel da Vercel apontando para a URL do Railway.

@@ -9,8 +9,8 @@ export function useLogin() {
   const { persistAuth } = useTokenManager();
   return useMutation({
     mutationFn: async (data: LoginInput) => {
-      const { accessToken } = await login(data);
-      await persistAuth(accessToken);
+      const { accessToken, refreshToken } = await login(data);
+      await persistAuth(accessToken, refreshToken);
     },
   });
 }
@@ -20,11 +20,11 @@ export function useRegister() {
   return useMutation({
     mutationFn: async (data: RegisterInput) => {
       await register(data);
-      const { accessToken } = await login({
+      const { accessToken, refreshToken } = await login({
         email: data.email,
         password: data.password,
       });
-      await persistAuth(accessToken);
+      await persistAuth(accessToken, refreshToken);
     },
   });
 }

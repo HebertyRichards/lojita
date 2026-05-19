@@ -24,57 +24,41 @@ import {
   loginSchema,
   registerSchema,
   recoverPasswordSchema,
-  resetPasswordSchema,
 } from "@/schemas/auth";
-import { recoverPassword, resetPassword } from "@/services/auth";
-import type { LoginInput, RegisterInput, RecoverPasswordInput, ResetPasswordInput } from "@/schemas/auth";
+import { recoverPassword } from "@/services/auth";
+import type { LoginInput, RegisterInput, RecoverPasswordInput } from "@/schemas/auth";
 
-// ─── State machine ───────────────────────────────────────────────────────────
+type Step = "login" | "register" | "forgot-email" | "forgot-success";
 
-type Step = "login" | "register" | "forgot-email" | "forgot-token" | "forgot-new-password" | "forgot-success";
-
-type State = { step: Step; email: string; token: string };
+type State = { step: Step };
 
 type Action =
   | { type: "TAB_LOGIN" }
   | { type: "TAB_REGISTER" }
   | { type: "FORGOT_START" }
-  | { type: "EMAIL_SENT"; email: string }
-  | { type: "TOKEN_CONFIRMED"; token: string }
-  | { type: "RESET_DONE" }
+  | { type: "EMAIL_SENT" }
   | { type: "BACK" }
   | { type: "CLOSE" };
 
-const INITIAL: State = { step: "login", email: "", token: "" };
+const INITIAL: State = { step: "login" };
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
-    case "TAB_LOGIN": return { ...state, step: "login" };
-    case "TAB_REGISTER": return { ...state, step: "register" };
-    case "FORGOT_START": return { ...state, step: "forgot-email" };
-    case "EMAIL_SENT": return { step: "forgot-token", email: action.email, token: "" };
-    case "TOKEN_CONFIRMED": return { ...state, step: "forgot-new-password", token: action.token };
-    case "RESET_DONE": return { ...state, step: "forgot-success" };
-    case "BACK":
-      if (state.step === "forgot-token") return { ...state, step: "forgot-email" };
-      if (state.step === "forgot-new-password") return { ...state, step: "forgot-token" };
-      return { ...state, step: "login" };
-    case "CLOSE": return INITIAL;
+    case "TAB_LOGIN":    return { step: "login" };
+    case "TAB_REGISTER": return { step: "register" };
+    case "FORGOT_START": return { step: "forgot-email" };
+    case "EMAIL_SENT":   return { step: "forgot-success" };
+    case "BACK":         return { step: "login" };
+    case "CLOSE":        return INITIAL;
   }
 }
 
-// ─── Step titles ─────────────────────────────────────────────────────────────
-
 const TITLES: Record<Step, string> = {
-  login: "Entrar",
-  register: "Criar conta",
-  "forgot-email": "Recuperar senha",
-  "forgot-token": "Inserir código",
-  "forgot-new-password": "Nova senha",
-  "forgot-success": "Senha redefinida",
+  login:           "Entrar",
+  register:        "Criar conta",
+  "forgot-email":  "Recuperar senha",
+  "forgot-success": "E-mail enviado",
 };
-
-// ─── Login form ───────────────────────────────────────────────────────────────
 
 function LoginForm({
   onSuccess,
@@ -144,8 +128,6 @@ function LoginForm({
   );
 }
 
-// ─── Register form ────────────────────────────────────────────────────────────
-
 function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
   const registerMutation = useRegister();
   const [error, setError] = useState<string | null>(null);
@@ -214,8 +196,6 @@ function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
   );
 }
 
-// ─── Forgot — step 1: email ───────────────────────────────────────────────────
-
 function ForgotEmailForm({ dispatch }: { dispatch: React.Dispatch<Action> }) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -230,7 +210,7 @@ function ForgotEmailForm({ dispatch }: { dispatch: React.Dispatch<Action> }) {
     startTransition(async () => {
       try {
         await recoverPassword({ email });
-        dispatch({ type: "EMAIL_SENT", email });
+        dispatch({ type: "EMAIL_SENT" });
       } catch {
         setError("Erro ao enviar e-mail. Tente novamente.");
       }
@@ -240,7 +220,7 @@ function ForgotEmailForm({ dispatch }: { dispatch: React.Dispatch<Action> }) {
   return (
     <Form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Digite seu e-mail e enviaremos um código de recuperação.
+        Digite seu e-mail e enviaremos um link para redefinir sua senha.
       </p>
       <FormField
         control={form.control}
@@ -257,7 +237,7 @@ function ForgotEmailForm({ dispatch }: { dispatch: React.Dispatch<Action> }) {
       />
       {error && <p className="text-sm text-destructive">{error}</p>}
       <Button type="submit" disabled={isPending} className="w-full">
-        {isPending ? "Enviando..." : "Enviar código"}
+        {isPending ? "Enviando..." : "Enviar link"}
       </Button>
       <button
         type="button"
@@ -270,142 +250,18 @@ function ForgotEmailForm({ dispatch }: { dispatch: React.Dispatch<Action> }) {
   );
 }
 
-// ─── Forgot — step 2: token ───────────────────────────────────────────────────
-
-function ForgotTokenForm({
-  email,
-  dispatch,
-}: {
-  email: string;
-  dispatch: React.Dispatch<Action>;
-}) {
-  const [token, setToken] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (token.trim().length === 0) {
-      setError("Insira o código recebido no e-mail");
-      return;
-    }
-    dispatch({ type: "TOKEN_CONFIRMED", token: token.trim() });
-  }
-
-  return (
-    <form onSubmit={onSubmit} className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Enviamos um código para <strong>{email}</strong>. Cole-o abaixo.
-      </p>
-      <div className="space-y-2">
-        <label className="text-sm font-medium">Código</label>
-        <Input
-          value={token}
-          onChange={(e) => setToken(e.target.value)}
-          placeholder="Cole o código do e-mail"
-          autoComplete="one-time-code"
-        />
-        {error && <p className="text-sm text-destructive">{error}</p>}
-      </div>
-      <Button type="submit" className="w-full">
-        Confirmar código
-      </Button>
-      <button
-        type="button"
-        onClick={() => dispatch({ type: "BACK" })}
-        className="w-full text-center text-sm text-muted-foreground hover:text-foreground transition-colors"
-      >
-        Reenviar e-mail
-      </button>
-    </form>
-  );
-}
-
-// ─── Forgot — step 3: new password ───────────────────────────────────────────
-
-function ForgotNewPasswordForm({
-  token,
-  dispatch,
-}: {
-  token: string;
-  dispatch: React.Dispatch<Action>;
-}) {
-  const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-
-  const form = useForm<ResetPasswordInput>({
-    resolver: zodResolver(resetPasswordSchema),
-    defaultValues: { token, newPassword: "", confirmPassword: "" },
-  });
-
-  function onSubmit({ newPassword }: ResetPasswordInput) {
-    setError(null);
-    startTransition(async () => {
-      try {
-        await resetPassword(token, newPassword);
-        dispatch({ type: "RESET_DONE" });
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Erro ao redefinir senha. Token inválido ou expirado."
-        );
-      }
-    });
-  }
-
-  return (
-    <Form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-      <FormField
-        control={form.control}
-        name="newPassword"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Nova senha</FormLabel>
-            <FormControl>
-              <Input type="password" autoComplete="new-password" {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-      <FormField
-        control={form.control}
-        name="confirmPassword"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Confirmar senha</FormLabel>
-            <FormControl>
-              <Input type="password" autoComplete="new-password" {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      <Button type="submit" disabled={isPending} className="w-full">
-        {isPending ? "Salvando..." : "Redefinir senha"}
-      </Button>
-    </Form>
-  );
-}
-
-// ─── Forgot — step 4: success ─────────────────────────────────────────────────
-
 function ForgotSuccess({ dispatch }: { dispatch: React.Dispatch<Action> }) {
   return (
     <div className="space-y-4 text-center">
       <p className="text-sm text-muted-foreground">
-        Senha redefinida com sucesso! Faça login com sua nova senha.
+        Verifique sua caixa de entrada e clique no link para redefinir sua senha.
       </p>
-      <Button
-        onClick={() => dispatch({ type: "TAB_LOGIN" })}
-        className="w-full"
-      >
-        Ir para o login
+      <Button onClick={() => dispatch({ type: "TAB_LOGIN" })} className="w-full">
+        Voltar para o login
       </Button>
     </div>
   );
 }
-
-// ─── Main modal ───────────────────────────────────────────────────────────────
 
 type Props = { open: boolean; onClose: () => void };
 
@@ -463,12 +319,6 @@ export function AuthModal({ open, onClose }: Props) {
           )}
           {state.step === "register" && <RegisterForm onSuccess={handleClose} />}
           {state.step === "forgot-email" && <ForgotEmailForm dispatch={dispatch} />}
-          {state.step === "forgot-token" && (
-            <ForgotTokenForm email={state.email} dispatch={dispatch} />
-          )}
-          {state.step === "forgot-new-password" && (
-            <ForgotNewPasswordForm token={state.token} dispatch={dispatch} />
-          )}
           {state.step === "forgot-success" && <ForgotSuccess dispatch={dispatch} />}
         </div>
       </DialogContent>

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:8000";
+const BACKEND_URL = process.env.BACKEND_URL;
 
 const COOKIE_BASE = {
   path: "/",
@@ -10,11 +10,11 @@ const COOKIE_BASE = {
 };
 
 export async function GET(req: NextRequest) {
-  const token = req.cookies.get("access_token")?.value;
+  const token = req.cookies.get("sb-access-token")?.value;
   if (!token) return NextResponse.json(null, { status: 401 });
 
   try {
-    const res = await fetch(`${BACKEND_URL}/api/auth/me`, {
+    const res = await fetch(`${BACKEND_URL}/api/auth/session`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) return NextResponse.json(null, { status: res.status });
@@ -26,14 +26,21 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const { accessToken } = (await req.json()) as { accessToken: string };
+  const { accessToken, refreshToken } = (await req.json()) as {
+    accessToken: string;
+    refreshToken?: string;
+  };
   const res = NextResponse.json({ ok: true });
-  res.cookies.set("access_token", accessToken, { ...COOKIE_BASE, maxAge: 30 * 60 });
+  res.cookies.set("sb-access-token", accessToken, { ...COOKIE_BASE, maxAge: 60 * 60 });
+  if (refreshToken) {
+    res.cookies.set("sb-refresh-token", refreshToken, { ...COOKIE_BASE, maxAge: 30 * 24 * 60 * 60 });
+  }
   return res;
 }
 
 export async function DELETE() {
   const res = NextResponse.json({ ok: true });
-  res.cookies.delete("access_token");
+  res.cookies.delete("sb-access-token");
+  res.cookies.delete("sb-refresh-token");
   return res;
 }

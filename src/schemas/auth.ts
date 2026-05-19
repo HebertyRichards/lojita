@@ -13,7 +13,7 @@ export const registerSchema = z.object({
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
 
-export const userRoleSchema = z.enum(["ADMIN", "CUSTOMER"]);
+export const userRoleSchema = z.enum(["CUSTOMER", "ADMIN", "FOUNDER"]);
 export type UserRole = z.infer<typeof userRoleSchema>;
 
 export const userSchema = z.object({
@@ -21,22 +21,22 @@ export const userSchema = z.object({
   email: z.string().email(),
   name: z.string(),
   role: userRoleSchema,
-  isActive: z.boolean(),
+  avatarUrl: z.string().nullable().optional(),
 });
 export type User = z.infer<typeof userSchema>;
 
-// Usado no contexto de auth — sem UUID (não precisa expor ao client)
 export const sessionUserSchema = z.object({
+  id: z.string().uuid(),
   email: z.string().email(),
   name: z.string(),
   role: userRoleSchema,
-  isActive: z.boolean(),
+  avatarUrl: z.string().nullable().optional(),
 });
 export type SessionUser = z.infer<typeof sessionUserSchema>;
 
 export const tokenResponseSchema = z.object({
   accessToken: z.string(),
-  tokenType: z.string(),
+  refreshToken: z.string().optional(),
 });
 export type TokenResponse = z.infer<typeof tokenResponseSchema>;
 

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:8000";
+const BACKEND_URL = process.env.BACKEND_URL;
 
 async function handler(req: NextRequest): Promise<NextResponse> {
   const path = req.nextUrl.pathname.replace("/api/backend", "");
@@ -12,7 +12,7 @@ async function handler(req: NextRequest): Promise<NextResponse> {
   headers.delete("content-length");
   headers.delete("keep-alive");
 
-  const accessToken = req.cookies.get("access_token")?.value;
+  const accessToken = req.cookies.get("sb-access-token")?.value;
   if (accessToken) {
     headers.set("Authorization", `Bearer ${accessToken}`);
   }

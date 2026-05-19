@@ -2,65 +2,147 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { ShoppingBag, User, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AuthModal } from "./AuthModal";
 import { ChangePasswordModal } from "./ChangePasswordModal";
 import { useAuthContext } from "@/providers/auth";
 import { useLogout } from "@/hooks/useAuth";
 
+const NAV_LINKS = [
+  { href: "/products", label: "Produtos" },
+] as const;
+
 export function Header() {
   const { user } = useAuthContext();
   const logout = useLogout();
   const [authOpen, setAuthOpen] = useState(false);
   const [changePwOpen, setChangePwOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 bg-white border-b">
-      <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-        <Link href="/" className="font-bold text-xl">
-          Loja
-        </Link>
-
-        <nav className="flex items-center gap-6 text-sm">
-          <Link href="/products" className="hover:text-primary transition-colors">
-            Produtos
+    <>
+      <header className="sticky top-0 z-50 bg-surface border-b border-border">
+        <div className="container-page h-16 flex items-center justify-between gap-6">
+          <Link href="/" className="font-bold text-xl tracking-tight text-foreground shrink-0">
+            Loja
           </Link>
-
-          {user?.role === "ADMIN" && (
-            <Link href="/admin" className="hover:text-primary transition-colors">
-              Admin
-            </Link>
-          )}
-
-          {user ? (
-            <div className="flex items-center gap-3">
-              <span className="text-muted-foreground">{user.name}</span>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setChangePwOpen(true)}
+          <nav className="hidden md:flex items-center gap-6 text-sm">
+            {NAV_LINKS.map(({ href, label }) => (
+              <Link
+                key={href}
+                href={href}
+                className="text-foreground-muted hover:text-foreground transition-colors"
               >
-                Alterar senha
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => logout.mutate()}
-                disabled={logout.isPending}
+                {label}
+              </Link>
+            ))}
+            {user?.role === "ADMIN" && (
+              <Link
+                href="/admin"
+                className="text-foreground-muted hover:text-foreground transition-colors"
               >
-                {logout.isPending ? "Saindo..." : "Sair"}
+                Admin
+              </Link>
+            )}
+          </nav>
+          <div className="flex items-center gap-2">
+            {user ? (
+              <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="hidden md:flex items-center gap-2 text-foreground-muted hover:text-foreground"
+                  onClick={() => setChangePwOpen(true)}
+                >
+                  <User className="h-4 w-4" />
+                  <span className="max-w-[120px] truncate">{user.name}</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => logout.mutate()}
+                  disabled={logout.isPending}
+                  className="hidden md:flex"
+                >
+                  {logout.isPending ? "Saindo..." : "Sair"}
+                </Button>
+              </>
+            ) : (
+              <Button
+                size="sm"
+                className="hidden md:flex gradient-primary border-0 hover:opacity-90 transition-opacity"
+                onClick={() => setAuthOpen(true)}
+              >
+                Entrar
               </Button>
-            </div>
-          ) : (
-            <Button size="sm" onClick={() => setAuthOpen(true)}>
-              Entrar
+            )}
+            <Button variant="ghost" size="icon" className="text-foreground-muted hover:text-foreground">
+              <ShoppingBag className="h-5 w-5" />
             </Button>
-          )}
-        </nav>
-      </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="md:hidden text-foreground-muted hover:text-foreground"
+              onClick={() => setMobileOpen((o) => !o)}
+            >
+              {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </Button>
+          </div>
+        </div>
+        {mobileOpen && (
+          <div className="md:hidden bg-surface border-t border-border py-4">
+            <nav className="container-page flex flex-col gap-3 text-sm">
+              {NAV_LINKS.map(({ href, label }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  className="text-foreground-muted hover:text-foreground py-1 transition-colors"
+                  onClick={() => setMobileOpen(false)}
+                >
+                  {label}
+                </Link>
+              ))}
+              {user?.role === "ADMIN" && (
+                <Link
+                  href="/admin"
+                  className="text-foreground-muted hover:text-foreground py-1 transition-colors"
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Admin
+                </Link>
+              )}
+              <div className="divider my-1" />
+              {user ? (
+                <>
+                  <button
+                    className="text-left text-foreground-muted hover:text-foreground py-1 transition-colors"
+                    onClick={() => { setChangePwOpen(true); setMobileOpen(false); }}
+                  >
+                    {user.name} — Alterar senha
+                  </button>
+                  <button
+                    className="text-left text-destructive hover:opacity-80 py-1 transition-opacity"
+                    onClick={() => logout.mutate()}
+                  >
+                    Sair
+                  </button>
+                </>
+              ) : (
+                <button
+                  className="text-left text-primary hover:opacity-80 py-1 transition-opacity"
+                  onClick={() => { setAuthOpen(true); setMobileOpen(false); }}
+                >
+                  Entrar / Criar conta
+                </button>
+              )}
+            </nav>
+          </div>
+        )}
+      </header>
 
       <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
       <ChangePasswordModal open={changePwOpen} onClose={() => setChangePwOpen(false)} />
-    </header>
+    </>
   );
 }
