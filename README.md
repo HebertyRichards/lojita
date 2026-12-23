@@ -1,148 +1,107 @@
-# Loja — Frontend
+# Loja: frontend
 
-Frontend de e-commerce construído com Next.js 16 e React 19.
+Site of an e-commerce, with a public store and an admin area, built with Next.js 16 and React 19. The API is in [lojita-backend](https://github.com/HebertyRichards/lojita-backend).
 
-## Tech Stack
+> **Work in progress.** This README describes the target. Today the site has the product list, sign-in and part of the admin area. Cart, payment and orders do not exist yet, and sign-in still uses the previous login. The [release plan](docs/PRD.md) says what comes in each step.
+
+- [What each screen does, and the release plan](docs/PRD.md)
+- [Technical decisions](docs/adr/README.md)
+- [Vocabulary](CONTEXT.md)
+- [Rules for working on the code](AGENTS.md)
+
+## Tech stack
 
 | | |
 |---|---|
 | Framework | Next.js 16 (App Router) |
 | UI | React 19 |
-| Linguagem | TypeScript strict — sem `any`, sem type assertions |
-| Validação / Tipos | Zod 4 — schemas são a única fonte de tipos |
-| Server state | TanStack Query 5 |
-| Componentes | shadcn/ui (Base UI variant) |
-| Estilização | Tailwind CSS v4 + design tokens oklch |
-| Auth | Cookies HTTP-only gerenciados pelo backend (Supabase Auth) |
+| Language | TypeScript strict, without `any` or type assertions |
+| Validation and types | Zod 4: the schemas are the only source of types |
+| Server data | TanStack Query 5 |
+| Components | shadcn/ui, over Base UI |
+| Styling | Tailwind CSS v4 with oklch design tokens |
+| Login | Session kept by the API, delivered in an HttpOnly cookie |
+| Payment | Stripe's hosted page, opened by the API |
+| Hosting | Railway |
 
-## Pré-requisitos
+## Requirements
 
-- Node.js 20+
-- pnpm 9+
-- Backend rodando (ver [projetinho-backend](../projetinho-backend))
+- Node.js 20.9 or newer
+- pnpm 9 or newer
+- The [API](https://github.com/HebertyRichards/lojita-backend) running
 
 ## Setup
 
 ```bash
 pnpm install
-cp .env.example .env.local   # preencher variáveis abaixo
+# create the .env.local file with the variables below
 pnpm dev
 ```
 
-Abra [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000).
 
-## Variáveis de Ambiente
+## Environment variables
 
-| Variável | Descrição |
-|---|---|
-| `BACKEND_URL` | URL do backend — apenas server-side, nunca exposta ao cliente |
-
-`BACKEND_URL` é usada exclusivamente pelo proxy `/api/backend/[...path]`.  
-Todo request do browser passa por esse proxy, que injeta o token do cookie como Bearer.
+| Variable | Required | Description |
+|---|---|---|
+| `BACKEND_URL` | yes | Address of the API, such as `http://localhost:8000`. Server only, never sent to the browser |
+| `NEXT_PUBLIC_APP_URL` | no | Public address of the site, used in the page metadata |
 
 ## Scripts
 
 ```bash
-pnpm dev      # servidor de desenvolvimento com hot reload
-pnpm build    # build de produção
-pnpm start    # servidor de produção
-pnpm check    # tsc --noEmit && next lint
+pnpm dev                 # development server
+pnpm build               # production build
+pnpm start               # production server
+pnpm lint                # ESLint
+pnpm exec tsc --noEmit   # types
 ```
 
-## Estrutura
+`pnpm build` and `pnpm lint` fail today, and `pnpm check` calls a command that Next.js 16 removed. Step 4 fixes them. The state of each command is in [AGENTS.md](AGENTS.md).
+
+## Structure
 
 ```
 src/
-├── app/                         # Páginas (App Router)
-│   ├── page.tsx                 # Server Component → home-client.tsx
-│   ├── products/                # Listagem de produtos
-│   ├── admin/                   # Área admin (guards no middleware)
-│   ├── reset-password/          # Redefinição de senha via link
+├── app/                         # pages (App Router)
+│   ├── page.tsx                 # server component, renders home-client.tsx
+│   ├── products/                # product list
+│   ├── admin/                   # admin area
+│   ├── reset-password/          # new password, opened from the email link
 │   └── api/
-│       ├── auth/session/        # GET/POST/DELETE — gerencia cookies de auth
-│       └── backend/[...path]/   # Proxy reverso → FastAPI
-├── schemas/                     # Zod schemas — única fonte de tipos
-│   ├── product.ts
-│   ├── category.ts
-│   └── auth.ts
-├── services/                    # Funções de acesso à API
-│   ├── auth.ts                  # login, register, logout, recoverPassword
-│   ├── session.ts               # setSession, getSession
-│   ├── products.ts
-│   └── categories.ts
+│       ├── auth/session/        # creates, reads and removes the session cookie
+│       └── backend/[...path]/   # relay to the API
+├── schemas/                     # Zod schemas, the only source of types
+├── services/                    # calls to the API
 ├── hooks/                       # TanStack Query hooks
 ├── components/
-│   ├── layout/
-│   │   ├── AuthModal.tsx        # Login / registro / recuperação de senha
-│   │   └── Header.tsx
-│   └── ui/                     # shadcn/ui + componentes de domínio
+│   ├── layout/                  # header and sign-in window
+│   ├── products/, categories/   # components of each subject
+│   └── ui/                      # shadcn/ui
 └── lib/
-    ├── api.ts                   # backendPath() — SSR direto, browser via proxy
-    └── metadata.ts              # Metadados por página
-middleware.ts                    # Guard /admin + rewrite de /api/backend
+    ├── api.ts                   # backendPath(): direct on the server, through the relay in the browser
+    └── metadata.ts              # title and description of each page
 ```
 
-## Arquitetura
-
-**Fluxo de request:**
+## How a request travels
 
 ```
 Browser
-  └── fetch → /api/backend/api/...
-        └── middleware.ts (proxy)
-              └── injeta sb-access-token como Bearer
-                    └── FastAPI
+  └── /api/backend/api/...
+        └── src/app/api/backend/[...path]/route.ts   (relay, adds the session)
+              └── FastAPI, on Railway's private network
 ```
 
-**SSR vs browser:**
-
-```typescript
-// lib/api.ts
-backendPath("/api/products")
-  // server: process.env.BACKEND_URL + "/api/products"  (direto)
-  // browser: "/api/backend/api/products"               (pelo proxy)
-```
-
-**Schema-first** — sem pasta `types/`. Todo tipo vem de `z.infer<typeof schema>`.
-
-**Padrão de página** — cada rota tem dois arquivos:
-- `page.tsx` — Server Component assíncrono, exporta `metadata`
-- `*-client.tsx` — `"use client"`, dono de toda UI e estado
-
-## Auth
-
-Fluxo baseado em cookies HTTP-only — o browser nunca vê os tokens.
-
-```
-Login
-  └── POST /api/auth/login (backend)
-        └── retorna { accessToken, refreshToken }
-              └── POST /api/auth/session (Next.js)
-                    └── seta sb-access-token (1h) + sb-refresh-token (30d)
-
-Request autenticado
-  └── browser envia cookie automaticamente
-        └── proxy lê sb-access-token → Authorization: Bearer <token>
-              └── backend valida com Supabase Auth
-```
-
-Recuperação de senha: o backend envia e-mail com link `/reset-password?access_token=...`.  
-Não há entrada manual de código — fluxo 100% link-based.
+The browser never calls the API directly and never sees the session code. The reasons are in [ADR 0001](docs/adr/0001-browser-talks-only-to-the-site.md).
 
 ## Roles
 
-| Role | Acesso no frontend |
+| Role | What they can open |
 |---|---|
-| `CUSTOMER` | Loja pública |
-| `ADMIN` | Loja + painel `/admin` |
-| `FOUNDER` | Loja + painel `/admin` + gestão de usuários |
+| `CUSTOMER` | Store, cart and their own orders |
+| `ADMIN` | Store and admin area |
+| `FOUNDER` | Store, admin area and account management |
 
 ## Deploy
 
-Target: **Vercel**
-
-```bash
-pnpm build
-```
-
-Configure `BACKEND_URL` no painel da Vercel apontando para a URL do Railway.
+Railway, in the same project as the API. Only the site has a public address, and `BACKEND_URL` points to the API's internal one. The deploy has not been tested yet.
