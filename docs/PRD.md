@@ -241,6 +241,18 @@ New ids continue from the highest one; a removed requirement keeps its id retire
   - When the answer to a renewal is lost on the way, or the store is updated in the middle of one, the person at worst signs in again. They never see an error that does not go away, and nothing is saved twice.
   - Passing on a developer's computer is not enough: everything above is tried again on the published demo (step 9), where the network, the database and Redis are slower and the site is updated while people use it.
 
+### BR-123: It looks like this store
+
+- **Rule:** the store has a look and a voice of its own, chosen by the owner from what it sells. The product comes first: photo, name and price take more room than any decoration, and search and categories are within reach on every page of the store. Text says something true about the store or the product, or it is not there.
+- **Why:** requested by the owner. Today the screens look like a software landing page made by a generator, with phrases that would fit any shop. A customer who does not recognise a store does not trust it with a card.
+- **Acceptance criteria:**
+  - On a phone 360 pixels wide, the home page shows the search and at least one product with its photo and price without scrolling.
+  - With the name of the store covered, someone who sees the home page can say what it sells.
+  - No sentence would fit any other store unchanged, such as "os melhores produtos, os melhores preços".
+  - The same letter, colours, buttons and spacing appear in the store, in the login windows and in the admin, and they are written down in one place.
+  - The screens are light, with white as the base, and nothing of the dark theme with purple is left.
+  - The owner approves the look in images before any screen changes.
+
 ## Release plan
 
 The numbers are the same as in the general plan, in the backend PRD. This table has only the screens; steps 2A, 3A, 3B and 8 have none of their own.
@@ -252,10 +264,11 @@ The numbers are the same as in the general plan, in the backend PRD. This table 
 | 2C | Automated tests, and the whole site tried in Chrome and Firefox, run by GitHub on every push and pull request. Lint and build pass | none on its own; it protects the ones already built | 2B and backend 2B | todo |
 | 2D | Next.js upgraded to a version without the known critical vulnerabilities, and `shadcn` out of the production packages. A pull request of its own | none on its own; it is needed before publishing | 2C | todo |
 | 4 | Repair of what exists: products open their own page and can be created, edited and deleted, invented promotions are removed, errors are clear, a double click counts once, the existing screens fit a phone, screen data goes through tRPC and public lists are cached in Redis. Unexpected errors of the site go to Sentry (ADR 0004) | BR-102, BR-103, BR-111, BR-112, BR-116, BR-118 on the product page, BR-119 | 2D and backend 3B | todo |
-| 4B | Storybook with the shared components and the existing screens, each in its states (loading, error, empty and filled), at 360 pixels and on a wide screen, with the API faked by MSW. It opens without the API, the database or Redis. The fake answers pass through the same Zod schemas as the real ones, so a changed schema breaks them. It is a tool for development: only development packages, and neither the stories nor the file of MSW reach the published site. From here on a new screen ships with its stories | none on its own; it makes BR-111 and BR-112 easy to look at | 4; steps 5 and 6 do not wait for it | todo |
+| 4A | The look and the texts of the store redone with the `impeccable` skill, because today they look generated and not like a store. In this order: the owner says what the store sells and shows stores they like; two or three light directions as images, and the owner picks one; the colours, letters, spacing and shared components; then the header, footer, product card, lists, login windows and the frame of the admin, with every text rewritten. The new home and product pages come in step 6, on this base. It ends with the `impeccable` critique and audit, the contrast check and a look at 360 pixels | BR-123, with BR-102, BR-111 and BR-114 on these screens | 4 and D-03 (backend PRD) | todo |
+| 4B | Storybook with the shared components and the existing screens, each in its states (loading, error, empty and filled), at 360 pixels and on a wide screen, with the API faked by MSW. It opens without the API, the database or Redis. The fake answers pass through the same Zod schemas as the real ones, so a changed schema breaks them. It is a tool for development: only development packages, and neither the stories nor the file of MSW reach the published site. From here on a new screen ships with its stories | none on its own; it makes BR-111 and BR-112 easy to look at | 4A, so no story is made twice; steps 5 and 6 do not wait for it | todo |
 | 4C | The renewal of the login proven together with the cache and tRPC, by automated tests that force the access to expire at the worst moments. They run on the production build with a real Redis, not an imitation, and with delays and lost answers added on purpose. Only the browser asks for a renewal, through the relay and from one place shared by `src/services/http.ts` and the tRPC client. The Next.js server never renews, or it would compete with the browser for the same code. The tabs of a browser take turns instead of waiting a fixed half second | BR-122 | 4 | todo |
-| 5 | Complete admin, also on the phone | BR-109 to BR-112, BR-116 | 4 | todo |
-| 6 | Home page, product, offers, search and filters | BR-101 to BR-105, BR-111, BR-114 | 4 | todo |
+| 5 | Complete admin, also on the phone | BR-109 to BR-112, BR-116 | 4A | todo |
+| 6 | Home page, product, offers, search and filters | BR-101 to BR-105, BR-111, BR-114, BR-123 | 4A | todo |
 | 7 | Cart, our own checkout and my orders | BR-106 to BR-108, BR-110 (orders), BR-116 | 4C, 5, 6 and backend 7 | todo |
 | 9 | Demo published, with the account screen, and the error panel turned on for the published site | BR-113 to BR-115, BR-119 and BR-122 on the published site | 7 and backend 8 | todo |
 | 10 | Company data in the footer and the page on deliveries and giving up a purchase | BR-117 | 9 and backend 10 | todo |
@@ -277,7 +290,7 @@ The numbers are the same as in the general plan, in the backend PRD. This table 
 
 - Site and server run on Railway, on the Hobby plan.
 - There is no domain yet: the site uses the free Railway address.
-- Dark theme with purple, and the components that already exist.
+- Light theme, white at its base, by owner decision. Step 4A replaces the dark one with purple, which stays on the screens until then. The components that already exist are kept and get the new look.
 
 ## Open decisions
 
