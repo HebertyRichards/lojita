@@ -179,19 +179,41 @@ New ids continue from the highest one; a removed requirement keeps its id retire
   - The four pieces of information appear on every page, also on a phone.
   - With one of them missing from the configuration, the store cannot leave demo mode.
 
+### BR-118: Title of each page
+
+- **Rule:** every page has its own title in the browser tab, followed by the store name once. On a product page the title is the product's name, and the description and the photo come from the product too. No price goes in the title or description.
+- **Why:** requested by the owner. With several products open, the customer finds the right tab, and a link sent to a friend shows which product it is. A price there would stay old in copies the store cannot update (BR-102).
+- **Acceptance criteria:**
+  - Two products open in two tabs show two different titles, each with the product's name.
+  - After an admin renames a product, its page shows the new name within a minute.
+  - An inactive or unknown product shows the title of the "not found" page, never the name of the hidden product.
+  - No title shows the store name twice.
+
+### BR-119: The owner learns about errors
+
+- **Rule:** an unexpected error on the site, in the customer's browser or on the site's server, is recorded in an error panel outside the store, with the page and the moment, and the owner gets an email about a new kind of error. It never carries personal data, a password or what was typed. An answer the store expects, such as a wrong password or a sold-out product, is not recorded.
+- **Why:** requested by the owner. Most customers leave without telling anyone that a page broke.
+- **Acceptance criteria:**
+  - An error forced on a screen appears in the panel with the page and the place in the code, and the owner gets an email.
+  - An error forced on the site's server appears too, and one that came from the API carries the id that finds it in the API's log.
+  - A wrong password creates no record.
+  - An error on the sign-in, password recovery and checkout screens carries no email, password, CPF, address or recovery code.
+  - With the error panel down, the store works the same.
+
 ## Release plan
 
-The numbers are the same as in the general plan, in the backend PRD. This table has only the screens; steps 2A, 3 and 8 have none of their own.
+The numbers are the same as in the general plan, in the backend PRD. This table has only the screens; steps 2A, 3A, 3B and 8 have none of their own.
 
 | Step | What ships | Requirements | Depends on | Status |
 |---|---|---|---|---|
-| 1 | Documents | all | | in review |
-| 2B | Sign-in, sign-up and password screens on the new login, which renews itself, and the admin area closed to everyone else | BR-109, BR-112 | backend 2B | todo |
-| 4 | Repair of what exists: the build passes, products open their own page and can be created, edited and deleted, invented promotions are removed, errors are clear, a double click counts once, the existing screens fit a phone, screen data goes through tRPC and public lists are cached in Redis. Adds automated tests | BR-102, BR-103, BR-111, BR-112, BR-116 | 2B and backend 3 | todo |
+| 1 | Documents | all | | done |
+| 2B | Sign-in, sign-up and password screens on the new login, which renews itself, and the admin area closed to everyone else | BR-109, BR-112 and BR-116, on these screens; BR-118 on the pages that exist | backend 2B | todo |
+| 2C | Automated tests, and the whole site tried in Chrome and Firefox, run by GitHub on every push and pull request. Lint and build pass | none on its own; it protects the ones already built | 2B and backend 2B | todo |
+| 4 | Repair of what exists: products open their own page and can be created, edited and deleted, invented promotions are removed, errors are clear, a double click counts once, the existing screens fit a phone, screen data goes through tRPC and public lists are cached in Redis. Unexpected errors of the site go to Sentry (ADR 0004) | BR-102, BR-103, BR-111, BR-112, BR-116, BR-118 on the product page, BR-119 | 2C and backend 3B | todo |
 | 5 | Complete admin, also on the phone | BR-109 to BR-112, BR-116 | 4 | todo |
 | 6 | Home page, product, offers, search and filters | BR-101 to BR-105, BR-111, BR-114 | 4 | todo |
 | 7 | Cart, our own checkout and my orders | BR-106 to BR-108, BR-110 (orders), BR-116 | 5, 6 and backend 7 | todo |
-| 9 | Demo published, with the account screen | BR-113 to BR-115 | 7 and backend 8 | todo |
+| 9 | Demo published, with the account screen, and the error panel turned on for the published site | BR-113 to BR-115, BR-119 on the published site | 7 and backend 8 | todo |
 | 10 | Company data in the footer and the page on deliveries and giving up a purchase | BR-117 | 9 and backend 10 | todo |
 
 ## Out of scope

@@ -106,4 +106,4 @@ Validation here helps the person typing. The server repeats all of it and has th
 - Say which acceptance criteria were checked by hand and which were not.
 - For sign-in, admin, cart or payment changes, review the diff for security and report what was found.
 - Never commit, push or open a pull request unless the owner asks for it in that message. No Claude signature in commit messages.
-- Never read or print `.env.local`. A new variable goes in the README table, without its value.
+- Never read or print `.env.local`. A new variable goes in `src/schemas/env.ts`, in `.env.example` and in the README table, without its value.
