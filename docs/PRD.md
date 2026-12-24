@@ -213,4 +213,4 @@ The numbers are the same as in the general plan, in the backend PRD. This table 
 
 ## Open decisions
 
-The open decisions (domain, store name, wait between password changes, how long orders are kept, invoices) are in the backend PRD, with ids `D-NN`.
+The open decisions (domain, store name, how long orders are kept, invoices) are in the backend PRD, with ids `D-NN`.
