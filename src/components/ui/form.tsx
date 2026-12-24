@@ -3,16 +3,22 @@
 import {
   useFormContext,
   Controller,
+  FormProvider,
   type ControllerProps,
   type FieldPath,
   type FieldValues,
+  type SubmitHandler,
+  type UseFormReturn,
 } from "react-hook-form";
 import {
   createContext,
   useContext,
   useId,
+  type FormHTMLAttributes,
   type HTMLAttributes,
+  type ReactElement,
 } from "react";
+import { useRender } from "@base-ui/react/use-render";
 import { Label } from "./label";
 import { cn } from "@/lib/utils";
 
@@ -23,9 +29,7 @@ type FormFieldContextValue<
   name: TName;
 };
 
-const FormFieldContext = createContext<FormFieldContextValue>(
-  {} as FormFieldContextValue
-);
+const FormFieldContext = createContext<FormFieldContextValue | null>(null);
 
 function FormField<
   TFieldValues extends FieldValues = FieldValues,
@@ -42,21 +46,18 @@ type FormItemContextValue = {
   id: string;
 };
 
-const FormItemContext = createContext<FormItemContextValue>(
-  {} as FormItemContextValue
-);
+const FormItemContext = createContext<FormItemContextValue | null>(null);
 
 function useFormField() {
   const fieldContext = useContext(FormFieldContext);
   const itemContext = useContext(FormItemContext);
   const { getFieldState, formState } = useFormContext();
 
-  const fieldState = getFieldState(fieldContext.name, formState);
-
-  if (!fieldContext) {
-    throw new Error("useFormField must be used within <FormField>");
+  if (!fieldContext || !itemContext) {
+    throw new Error("useFormField must be used within <FormField> and <FormItem>");
   }
 
+  const fieldState = getFieldState(fieldContext.name, formState);
   const { id } = itemContext;
 
   return {
@@ -69,8 +70,33 @@ function useFormField() {
   };
 }
 
-function Form({ children, ...props }: HTMLAttributes<HTMLFormElement>) {
-  return <form {...props}>{children}</form>;
+type FormProps<Values extends FieldValues> = Omit<
+  FormHTMLAttributes<HTMLFormElement>,
+  "onSubmit"
+> & {
+  form: UseFormReturn<Values>;
+  onSubmit: SubmitHandler<Values>;
+};
+
+function Form<Values extends FieldValues>({ form, onSubmit, ...props }: FormProps<Values>) {
+  return (
+    <FormProvider {...form}>
+      {/* noValidate: the messages are ours, not the browser's. */}
+      <form noValidate onSubmit={form.handleSubmit(onSubmit)} {...props} />
+    </FormProvider>
+  );
+}
+
+/** What went wrong with the whole form, not with one field. */
+function FormError() {
+  const { formState } = useFormContext();
+  const message = formState.errors.root?.message;
+  if (!message) return null;
+  return (
+    <p role="alert" className="text-sm text-destructive">
+      {message}
+    </p>
+  );
 }
 
 function FormItem({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -93,21 +119,20 @@ function FormLabel({ className, ...props }: HTMLAttributes<HTMLLabelElement>) {
   );
 }
 
-function FormControl({ ...props }: HTMLAttributes<HTMLDivElement>) {
+/** Gives the field itself, not a box around it, the id of its label and of its error. */
+function FormControl({ children }: { children: ReactElement }) {
   const { error, formItemId, formDescriptionId, formMessageId } =
     useFormField();
-  return (
-    <div
-      id={formItemId}
-      aria-describedby={
-        !error
-          ? formDescriptionId
-          : `${formDescriptionId} ${formMessageId}`
-      }
-      aria-invalid={!!error}
-      {...props}
-    />
-  );
+  return useRender({
+    render: children,
+    props: {
+      id: formItemId,
+      "aria-describedby": !error
+        ? formDescriptionId
+        : `${formDescriptionId} ${formMessageId}`,
+      "aria-invalid": !!error,
+    },
+  });
 }
 
 function FormDescription({
@@ -147,6 +172,7 @@ function FormMessage({
 
 export {
   Form,
+  FormError,
   FormItem,
   FormLabel,
   FormControl,

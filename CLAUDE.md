@@ -33,7 +33,8 @@ Validation here helps the person typing. The server repeats all of it and has th
 |---|---|
 | Text | trimmed; required fields refuse only spaces; same maximum length as the API |
 | Email | valid format, sent in lowercase |
-| Password | `BR-003`: 8 or more characters with upper and lower case, digit and special character, at most 72 bytes (`TextEncoder`, not `length`). One shared schema for sign-up, change and recovery; today all three accept 6 characters |
+| Password | `BR-003`: 8 or more characters with upper and lower case, digit and special character, at most 72 bytes (`TextEncoder`, not `length`). One shared schema for sign-up, change and recovery: `newPasswordSchema` |
+| Confirmation code | `BR-121`: text of 6 digits, may start with 0, numeric keyboard, `autoComplete="one-time-code"` |
 | Password at sign-in | only "not empty", so the screen does not reveal the rule or block an old password |
 | Price | above 0, at most 2 decimal places, accepts the Brazilian comma |
 | Stock and quantity | whole number; stock from 0, quantity from 1 up to the stock |
@@ -46,7 +47,7 @@ Validation here helps the person typing. The server repeats all of it and has th
 | Content of `localStorage` | parsed with Zod; invalid content becomes an empty cart |
 
 - The error appears next to the field, in Portuguese, linked with `aria-describedby`. What was typed stays there.
-- Every write goes through the shared hook of BR-116. Disabling the button is not enough: it only takes effect when React redraws, so the hook also refuses a second call at once. No component builds its own version.
+- Every write goes through the shared hook of BR-116, `useSingleSubmit`. Disabling the button is not enough: it only takes effect when React redraws, so the hook also refuses a second call at once. No component builds its own version.
 - An order carries a key created when the checkout opens and sent again on a retry, so the API recognises a repetition.
 - Send only the fields of the schema. Never send role, status or a product price. The total the customer saw goes with the order only for the server to compare (`BR-012`).
 
@@ -63,7 +64,7 @@ Validation here helps the person typing. The server repeats all of it and has th
 ## Access and security
 
 - Decide what to show from the role returned by the session request, never from something stored in the browser.
-- On a 401, the tRPC client asks for one renewal through the relay and repeats the request. Requests that fail at the same moment share one renewal. If the renewal is refused, the person is signed out.
+- On an `ACCESS_EXPIRED`, `src/services/http.ts` asks for one renewal through the relay and repeats the request. The tRPC client does the same from step 4. Any other 401 means signed out. Requests that fail at the same moment share one renewal. If the renewal is refused, the person is signed out.
 - The login lives in the API. The site never creates, opens, renews on its own or stores a token; the relay passes `Cookie` and every `Set-Cookie` on unchanged.
 - Signed out: go to sign-in and return to the same page. No permission (403): say so, without a retry button. 404: the "not found" page, also for someone else's order.
 - If the session check fails or times out, treat the person as signed out.
@@ -89,6 +90,7 @@ Validation here helps the person typing. The server repeats all of it and has th
 - Never cache the session, a role, the cart, the checkout, an order, an admin list, or any answer that depends on who asks.
 - Entries last at most 60 seconds, because an offer must leave the lists within a minute of ending (`BR-011`). A write in the admin, including a photo, clears them at once.
 - The key has the version of the format and every filter. What is read passes through the Zod schema, like an answer from the API.
+- The API keeps the login in Redis too, under `api:`. The site erases only its own keys, never the whole Redis.
 - With Redis off, slow or missing, the site asks the API directly. It never waits more than a moment for the cache.
 - The cart and the checkout always ask the API, so a list that is a minute old never decides a price or a sale.
 

@@ -134,11 +134,14 @@ New ids continue from the highest one; a removed requirement keeps its id retire
   - With the server down, a notice appears with a button to try again.
   - An error the site does not know shows a general message, and the cause can be found in the server's log.
   - Every action that fails says so. None ends in silence.
+  - When a login ends while the person uses the site (password changed on another device, new role, disabled account), one notice says so and asks them to sign in again, even when several requests are refused together.
+  - When the site cannot confirm who is signed in, a notice says so with a button to try again, and leaves by itself once the check works. In the admin area the page itself says it, without a second notice.
+  - A visitor, and whoever signed out or reset the password, sees neither notice. A form that already shows the refusal does not get the notice too.
   - A field error appears next to the field, and what the person typed stays there.
 
 ### BR-113: Demo notice
 
-- **Rule:** while the store is a demo (`BR-023`), every page says that no charge is real, sign-up warns that emails do not arrive yet, and the site stays out of search engines.
+- **Rule:** while the store is a demo (`BR-023`), every page says that no charge is real, sign-up warns that the code only arrives once the store has a domain (`D-02`), and the site stays out of search engines.
 - **Why:** the address is public, and someone could think they really bought something.
 - **Acceptance criteria:**
   - The notice appears on every page, also on a phone, without covering buttons.
@@ -200,6 +203,44 @@ New ids continue from the highest one; a removed requirement keeps its id retire
   - An error on the sign-in, password recovery and checkout screens carries no email, password, CPF, address or recovery code.
   - With the error panel down, the store works the same.
 
+### BR-120: Portuguese and English
+
+- **Rule:** the site can be used in Brazilian Portuguese and in English. Portuguese is the default. The person switches language on any page and stays on the same page. Prices stay in reais. Only the screens are translated: what the admin types (product names and descriptions, categories and banner texts) stays in Portuguese until D-08 is settled.
+- **Why:** requested by the owner, who approved the screens and is still studying the catalogue.
+- **Acceptance criteria:**
+  - Switching language on a product page keeps the person on that product, with the whole screen in the other language, except what the admin typed.
+  - On the English screens, a text that stays in Portuguese is marked as Portuguese, so a screen reader pronounces it correctly.
+  - The choice is still there on the next visit.
+  - Error messages, field errors and page titles follow the language too.
+  - A text with no translation fails the checks before it is published, instead of appearing empty or as a code.
+
+### BR-121: Confirming the email
+
+- **Rule:** after sign-up, the same window asks for the 6-digit code sent to the email (`BR-026`). Typing it signs the person in. Someone who left before that signs in with the email and the password and lands on the same step. Until then the person is a visitor: they look around, and the checkout asks them to sign in.
+- **Why:** owner decision. Without this step, a person who created an account would not understand why it does nothing.
+- **Acceptance criteria:**
+  - After sign-up the window asks for the code, says which email it went to, and the header still shows nobody signed in.
+  - The right code closes the window with the person signed in.
+  - A wrong or expired code shows the message next to the field, and what was typed stays there.
+  - Signing in to an unconfirmed account opens the code step and sends nothing by itself. The person asks for another code with a button.
+  - The answer to "another code" promises no delivery the server cannot confirm, and says how many are sent in a minute and in an hour.
+  - Closing the window forgets the password.
+
+### BR-122: The login renews with the cache on
+
+- **Rule:** when the access expires (`BR-004`), the site renews it by itself and repeats what the person asked for, whether the screen came from the cache or from the API. Requests that expire together, in the same tab or in several, share one renewal. The cache never decides who is signed in, never keeps an answer that depends on the person, and never keeps a refusal.
+- **Why:** requested by the owner. The renewal code works only once, so two renewals at the same moment compete, and the one that loses could sign out a person whose login is still good.
+- **Acceptance criteria:**
+  - With the access expired and the list in the cache, the list appears, there is one renewal and the person stays signed in.
+  - With the access expired, a screen that asks for several things at once makes one renewal, and everything loads.
+  - Two tabs that expire together, on a slow connection too, both stay signed in.
+  - A product saved in the admin with the access expired is saved once. The lists show it afterwards, and no older answer stays in the cache for more than 60 seconds.
+  - A login that really ended (too long without use, by the limits of `BR-004`, password changed on another device, disabled account) is not renewed: the person becomes a visitor and the public lists still open.
+  - After one person signs out and another signs in on the same browser, no tab shows data of the first one.
+  - With the cache full, emptied or off, nobody is signed out.
+  - When the answer to a renewal is lost on the way, or the store is updated in the middle of one, the person at worst signs in again. They never see an error that does not go away, and nothing is saved twice.
+  - Passing on a developer's computer is not enough: everything above is tried again on the published demo (step 9), where the network, the database and Redis are slower and the site is updated while people use it.
+
 ## Release plan
 
 The numbers are the same as in the general plan, in the backend PRD. This table has only the screens; steps 2A, 3A, 3B and 8 have none of their own.
@@ -207,25 +248,30 @@ The numbers are the same as in the general plan, in the backend PRD. This table 
 | Step | What ships | Requirements | Depends on | Status |
 |---|---|---|---|---|
 | 1 | Documents | all | | done |
-| 2B | Sign-in, sign-up and password screens on the new login, which renews itself, and the admin area closed to everyone else | BR-109, BR-112 and BR-116, on these screens; BR-118 on the pages that exist | backend 2B | todo |
+| 2B | Sign-in, sign-up and password screens on the new login, which renews itself, and the admin area closed to everyone else | BR-109, BR-112 and BR-116, on these screens; BR-118 on the pages that exist; BR-121 | backend 2B | done |
 | 2C | Automated tests, and the whole site tried in Chrome and Firefox, run by GitHub on every push and pull request. Lint and build pass | none on its own; it protects the ones already built | 2B and backend 2B | todo |
-| 4 | Repair of what exists: products open their own page and can be created, edited and deleted, invented promotions are removed, errors are clear, a double click counts once, the existing screens fit a phone, screen data goes through tRPC and public lists are cached in Redis. Unexpected errors of the site go to Sentry (ADR 0004) | BR-102, BR-103, BR-111, BR-112, BR-116, BR-118 on the product page, BR-119 | 2C and backend 3B | todo |
+| 2D | Next.js upgraded to a version without the known critical vulnerabilities, and `shadcn` out of the production packages. A pull request of its own | none on its own; it is needed before publishing | 2C | todo |
+| 4 | Repair of what exists: products open their own page and can be created, edited and deleted, invented promotions are removed, errors are clear, a double click counts once, the existing screens fit a phone, screen data goes through tRPC and public lists are cached in Redis. Unexpected errors of the site go to Sentry (ADR 0004) | BR-102, BR-103, BR-111, BR-112, BR-116, BR-118 on the product page, BR-119 | 2D and backend 3B | todo |
+| 4B | Storybook with the shared components and the existing screens, each in its states (loading, error, empty and filled), at 360 pixels and on a wide screen, with the API faked by MSW. It opens without the API, the database or Redis. The fake answers pass through the same Zod schemas as the real ones, so a changed schema breaks them. It is a tool for development: only development packages, and neither the stories nor the file of MSW reach the published site. From here on a new screen ships with its stories | none on its own; it makes BR-111 and BR-112 easy to look at | 4; steps 5 and 6 do not wait for it | todo |
+| 4C | The renewal of the login proven together with the cache and tRPC, by automated tests that force the access to expire at the worst moments. They run on the production build with a real Redis, not an imitation, and with delays and lost answers added on purpose. Only the browser asks for a renewal, through the relay and from one place shared by `src/services/http.ts` and the tRPC client. The Next.js server never renews, or it would compete with the browser for the same code. The tabs of a browser take turns instead of waiting a fixed half second | BR-122 | 4 | todo |
 | 5 | Complete admin, also on the phone | BR-109 to BR-112, BR-116 | 4 | todo |
 | 6 | Home page, product, offers, search and filters | BR-101 to BR-105, BR-111, BR-114 | 4 | todo |
-| 7 | Cart, our own checkout and my orders | BR-106 to BR-108, BR-110 (orders), BR-116 | 5, 6 and backend 7 | todo |
-| 9 | Demo published, with the account screen, and the error panel turned on for the published site | BR-113 to BR-115, BR-119 on the published site | 7 and backend 8 | todo |
+| 7 | Cart, our own checkout and my orders | BR-106 to BR-108, BR-110 (orders), BR-116 | 4C, 5, 6 and backend 7 | todo |
+| 9 | Demo published, with the account screen, and the error panel turned on for the published site | BR-113 to BR-115, BR-119 and BR-122 on the published site | 7 and backend 8 | todo |
 | 10 | Company data in the footer and the page on deliveries and giving up a purchase | BR-117 | 9 and backend 10 | todo |
+| 11 | The screens in Portuguese and English, with `next-intl`. Every text leaves the components for one file per language. Its `proxy.ts` joins the one that protects the admin and still never covers `/api/backend` (ADR 0001) | BR-120 | 9 | todo |
 
 ## Out of scope
 
 ### Deferred
 
 - **Wish list, reviews and product comparison:** not in the brief. They come back when real customers ask for them.
-- **Other languages and currencies:** come back if the store sells outside Brazil.
+- **Products, categories and banners in English:** out of step 11 while the owner studies it (D-08).
+- **Other currencies, and languages beyond Portuguese and English (BR-120):** come back if the store sells outside Brazil.
 
 ### Rejected
 
-- **Fake data on the screens:** the old specification planned invented banners and numbers. They help to show the look, but they become false promises (BR-102). Sample products come from the database.
+- **Fake data on the screens:** the old specification planned invented banners and numbers. They help to show the look, but they become false promises (BR-102). Sample products come from the database. The fake answers of Storybook (step 4B) are a different thing: they exist only on the developer's machine.
 
 ## Constraints
 

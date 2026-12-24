@@ -19,6 +19,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: siteMetadata.url ? new URL(siteMetadata.url) : undefined,
   title: { default: siteMetadata.name, template: `%s | ${siteMetadata.name}` },
   description: siteMetadata.description,
 };
