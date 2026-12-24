@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getPublicEnv } from "@/lib/env";
 
 type PageMetadata = {
   title: string;
@@ -49,6 +50,6 @@ export function getPageMetadata(pathname: string): Metadata {
 
 export const siteMetadata = {
   name: "Loja",
-  url: process.env.NEXT_PUBLIC_APP_URL,
+  url: getPublicEnv().NEXT_PUBLIC_APP_URL,
   description: "E-commerce com os melhores produtos",
 } as const;
