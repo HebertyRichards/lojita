@@ -23,3 +23,19 @@ Two current defects show why it needs rules. `/admin` opens without a login, bec
 
 - Every request goes through two services. If the site is down, everything is down, including the Stripe notifications, which are retried.
 - If the `matcher` in `src/proxy.ts` includes `/api/backend`, Next.js buffers only the [first 10 MB](https://nextjs.org/docs/app/api-reference/config/next-config-js/proxyClientMaxBodySize) of the upload and cuts large photos without refusing them. Keep the `matcher` on `/admin` only.
+
+## Amendment (a classic BFF, with the login in the API)
+
+The owner asked for a classic BFF, perhaps with a reverse proxy. It is both, inside Next.js: tRPC for the data and the relay as a small reverse proxy. What changes is who takes care of the login (backend ADR 0003).
+
+- Screen data goes through tRPC, which runs in Next.js (ADR 0002). The relay keeps only the login routes and the photo upload, from a fixed list of paths. This narrows the first bullet of the Decision.
+- The API writes, renews and clears the two login cookies. The relay passes `Cookie` and `Set-Cookie` on without opening them. This replaces the second bullet of the Decision.
+- The notifications of Melhor Envio (backend ADR 0007) arrive the same way as Stripe's: on their own route, with the body untouched.
+- Neither has a business rule. They choose which headers go on and never accept an address from the browser.
+- When the API answers 401, the browser asks for one renewal and repeats the request. This happens in one place, the tRPC client.
+- `/admin` opened with an expired access shows only the loading state until the same code renews the login. `src/proxy.ts` looks for the refresh cookie, because the access one may have expired.
+
+Rejected in this review:
+
+- **A separate reverse proxy, such as Nginx or Caddy.** It is the usual choice on a server of our own. On Railway it would be a third service sharing the US$ 5, only to do what one route already does.
+- **Sign-in handled in Next.js.** The usual shape of a BFF. It would put the login in two places, and the owner wants it only in Python.

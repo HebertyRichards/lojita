@@ -66,18 +66,25 @@ New ids continue from the highest one; a removed requirement keeps its id retire
 - **Acceptance criteria:**
   - Adding, closing the browser, coming back and signing in keeps the items.
   - A product that sold out or was deactivated is marked and blocks the order until it is removed.
+  - A product whose price changed after it was added shows the current price, with a notice that it changed (`BR-021`).
   - The quantity cannot go above the stock.
   - Signing out empties the cart on that device.
 
-### BR-107: Placing the order
+### BR-107: Our own checkout
 
-- **Rule:** the path is cart, sign-in if needed, delivery address, summary with shipping and total, and the Stripe page. After it there is a confirmation page and a page for a payment that did not go through. The confirmation says "pago" only when the server does.
-- **Why:** the owner asked for more pages around the cart, with Stripe. Someone returning from Stripe may not have a confirmed payment yet.
+- **Rule:** the path is cart, sign-in if needed, checkout and confirmation, all inside the store. The checkout is one page of our own, with the buyer's name and CPF (`BR-024`), the delivery address, the shipping options (`BR-025`), the items, the total and payment by card or Pix. A returning customer finds their data already filled in and can change it. The customer is never sent to a Stripe page. Placing the order starts the 30 minutes to pay (`BR-016`), and the page shows how much time is left. A payment that did not go through is explained on the same page. The confirmation says "pago" only when the server does.
+- **Why:** the owner wants a checkout of their own, with the look of the store. Pix, and some cards, are confirmed only moments later, so the page cannot assume the payment went through.
 - **Acceptance criteria:**
+  - From the cart to the confirmation, the address in the browser is always the store's. The only exception is when the card's bank asks the customer to approve the purchase, and they come back afterwards.
   - A visitor who goes to pay signs in or signs up and returns to the same point.
-  - If the total changed while the summary was open, the summary shows the old and the new one and asks for confirmation.
+  - If the total changed while the checkout was open, it shows the old and the new one and asks for confirmation.
+  - A refused card shows a message in Portuguese next to the payment, and the customer can try another one without filling in the address again.
+  - An invalid CPF is pointed out next to the field, before the payment.
+  - Typing the postal code shows the shipping options, and picking one updates the total.
+  - Pix shows the code to scan and a button to copy it.
   - While the payment is not confirmed, the page says it is waiting and updates itself.
-  - Giving up on the Stripe page returns to the store with the cart intact.
+  - When the 30 minutes end, the page says so and offers to go back to the cart.
+  - Leaving the checkout keeps the cart. Coming back within the 30 minutes reopens the same order.
   - Clicking pay twice does not create two orders.
 
 ### BR-108: My orders
@@ -86,6 +93,7 @@ New ids continue from the highest one; a removed requirement keeps its id retire
 - **Why:** the customer must be able to follow an order without depending on an email.
 - **Acceptance criteria:**
   - A status changed in the admin appears after reloading the page.
+  - Signed out, the address of an order leads to sign-in and then back to it.
   - The address of someone else's order shows "not found".
 
 ### BR-109: Entering the admin
@@ -106,6 +114,7 @@ New ids continue from the highest one; a removed requirement keeps its id retire
   - An inactive product appears in the admin, marked as such.
   - The dashboard shows numbers from the server: orders by status, active products, sold-out products and featured products.
   - The orders table shows customer, products, quantity, value, date and status.
+  - A paid order has a button to generate the shipping label, and shows the tracking code afterwards.
   - An admin who is not a founder does not see the accounts screen, and opening its address is refused.
 
 ### BR-111: Phone first
@@ -118,11 +127,13 @@ New ids continue from the highest one; a removed requirement keeps its id retire
 
 ### BR-112: Messages people understand
 
-- **Rule:** errors, loading and empty lists have text in Portuguese saying what happened and what to do. Internal addresses and technical codes never appear.
+- **Rule:** errors, loading and empty lists have text in Portuguese saying what happened and what to do. The server says which error it was and the site writes the message. Internal addresses, technical codes and the server's own text never appear.
 - **Why:** a customer who does not understand an error gives up on the purchase.
 - **Acceptance criteria:**
   - A wrong password shows "E-mail ou senha incorretos".
   - With the server down, a notice appears with a button to try again.
+  - An error the site does not know shows a general message, and the cause can be found in the server's log.
+  - Every action that fails says so. None ends in silence.
   - A field error appears next to the field, and what the person typed stays there.
 
 ### BR-113: Demo notice
@@ -143,25 +154,45 @@ New ids continue from the highest one; a removed requirement keeps its id retire
 
 ### BR-115: My account
 
-- **Rule:** the customer sees their own name, email and phone, changes the password and can close the account. Closing asks for the password and explains what is erased and what stays on past orders.
+- **Rule:** the customer sees their own name, email, CPF partly hidden and phone, changes the password and can close the account. Closing asks for the password and explains what is erased and what stays on past orders.
 - **Why:** the data protection law gives the customer the right to have personal data erased (`BR-022`). Doing it on a screen is proposed; the other way is a request by email to the owner.
 - **Acceptance criteria:**
   - After closing, the customer is signed out and can no longer sign in.
+  - Before confirming, the screen says that past orders are kept because the law requires it.
   - A wrong password closes nothing.
+
+### BR-116: One click, one action
+
+- **Rule:** an action that saves, deletes, sends or pays happens once, however many times the person clicks. The button shows that it is working and is released only when the answer arrives.
+- **Why:** requested by the owner. On a slow phone people tap again, and the second tap could create a repeated product or order.
+- **Acceptance criteria:**
+  - Two quick clicks on creating a category or a product create one.
+  - Pressing Enter twice in a form sends it once.
+  - If the connection drops while saving, the site does not repeat the action by itself. It says it could not confirm and lets the person decide.
+  - Placing the same order again after a lost answer returns the first order (`BR-016`).
+
+### BR-117: Who is selling
+
+- **Rule:** once the store is open, every page shows the company name, CNPJ, address and contact in the footer. A page explains deliveries and how to give up a purchase. In the demo, the notice of `BR-113` takes this place.
+- **Why:** the store sells as a company to people, and [Decree 7.962/2013](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/decreto/d7962.htm), articles 2 and 5, requires this of online stores.
+- **Acceptance criteria:**
+  - The four pieces of information appear on every page, also on a phone.
+  - With one of them missing from the configuration, the store cannot leave demo mode.
 
 ## Release plan
 
-The numbers are the same as in the general plan, in the backend PRD. This table has only the screens; steps 3, 8 and 10 have none of their own.
+The numbers are the same as in the general plan, in the backend PRD. This table has only the screens; steps 2A, 3 and 8 have none of their own.
 
 | Step | What ships | Requirements | Depends on | Status |
 |---|---|---|---|---|
 | 1 | Documents | all | | in review |
-| 2 | Sign-in, sign-up and password screens on the new login | BR-112 | 1 and backend 2 | todo |
-| 4 | Repair of what exists: the build passes, the admin is protected, products can be created, edited and deleted, invented promotions are removed, errors are clear, tRPC and Redis are gone | BR-102, BR-109, BR-112 | backend 3 | todo |
-| 5 | Complete admin, also on the phone | BR-109 to BR-112 | 4 | todo |
+| 2B | Sign-in, sign-up and password screens on the new login, which renews itself, and the admin area closed to everyone else | BR-109, BR-112 | backend 2B | todo |
+| 4 | Repair of what exists: the build passes, products open their own page and can be created, edited and deleted, invented promotions are removed, errors are clear, a double click counts once, the existing screens fit a phone, screen data goes through tRPC and public lists are cached in Redis. Adds automated tests | BR-102, BR-103, BR-111, BR-112, BR-116 | 2B and backend 3 | todo |
+| 5 | Complete admin, also on the phone | BR-109 to BR-112, BR-116 | 4 | todo |
 | 6 | Home page, product, offers, search and filters | BR-101 to BR-105, BR-111, BR-114 | 4 | todo |
-| 7 | Cart, placing the order and my orders | BR-106 to BR-108, BR-110 (orders) | 5, 6 and backend 7 | todo |
+| 7 | Cart, our own checkout and my orders | BR-106 to BR-108, BR-110 (orders), BR-116 | 5, 6 and backend 7 | todo |
 | 9 | Demo published, with the account screen | BR-113 to BR-115 | 7 and backend 8 | todo |
+| 10 | Company data in the footer and the page on deliveries and giving up a purchase | BR-117 | 9 and backend 10 | todo |
 
 ## Out of scope
 
@@ -182,4 +213,4 @@ The numbers are the same as in the general plan, in the backend PRD. This table 
 
 ## Open decisions
 
-The open decisions (shipping, domain, store name, wait between password changes) are in the backend PRD, from `D-01` to `D-04`.
+The open decisions (domain, store name, wait between password changes, how long orders are kept, invoices) are in the backend PRD, with ids `D-NN`.

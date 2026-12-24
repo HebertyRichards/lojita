@@ -17,11 +17,13 @@ Site of an e-commerce, with a public store and an admin area, built with Next.js
 | UI | React 19 |
 | Language | TypeScript strict, without `any` or type assertions |
 | Validation and types | Zod 4: the schemas are the only source of types |
-| Server data | TanStack Query 5 |
+| Server data | TanStack Query 5, fed by tRPC 11 running inside Next.js (from step 4) |
+| Shared screen state | Zustand, delivered by React Context (from step 6) |
+| Cache | Redis, optional, only for public lists (from step 4) |
 | Components | shadcn/ui, over Base UI |
 | Styling | Tailwind CSS v4 with oklch design tokens |
-| Login | Session kept by the API, delivered in an HttpOnly cookie |
-| Payment | Stripe's hosted page, opened by the API |
+| Login | Handled by the API: a 1-hour JWT that renews itself, in HttpOnly cookies |
+| Payment | Our own checkout page, with Stripe's payment fields embedded |
 | Hosting | Railway |
 
 ## Requirements
@@ -45,6 +47,7 @@ Open [http://localhost:3000](http://localhost:3000).
 | Variable | Required | Description |
 |---|---|---|
 | `BACKEND_URL` | yes | Address of the API, such as `http://localhost:8000`. Server only, never sent to the browser |
+| `REDIS_URL` | no | Address of the cache, used from step 4. Server only. Without it the site works, with no cache |
 | `NEXT_PUBLIC_APP_URL` | no | Public address of the site, used in the page metadata |
 
 ## Scripts
@@ -87,12 +90,16 @@ src/
 
 ```
 Browser
-  └── /api/backend/api/...
-        └── src/app/api/backend/[...path]/route.ts   (relay, adds the session)
-              └── FastAPI, on Railway's private network
+  ├── /api/trpc/...           screen data
+  │     └── tRPC procedure, then service    (checks input and output, Redis for public lists)
+  ├── /api/backend/...        sign-in, renewal, sign-out and photos
+  │     └── relay                           (passes the login cookies on)
+  └── both reach FastAPI, on Railway's private network
 ```
 
-The browser never calls the API directly and never sees the session code. The reasons are in [ADR 0001](docs/adr/0001-browser-talks-only-to-the-site.md).
+This is the target. Today everything still goes through the relay.
+
+The browser never calls the API directly and its JavaScript never sees the login tokens. The reasons are in [ADR 0001](docs/adr/0001-browser-talks-only-to-the-site.md).
 
 ## Roles
 

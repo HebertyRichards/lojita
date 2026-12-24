@@ -20,22 +20,31 @@ _Avoid_: showcase, carousel (it is only one way to display it)
 The box with photo, name and price shown in the lists. In code: `ProductCard`.
 _Avoid_: card alone (it may mean a credit card)
 
+**Checkout** (screens: Finalizar compra):
+The store's own page with address, items, total and payment. Stripe only draws the payment fields inside it. In the API, `checkout session` is the charge, not this page.
+_Avoid_: cart, Stripe page (there is none)
+
 **Summary** (screens: Resumo):
-The screen with address, shipping and total, before going to Stripe.
-_Avoid_: checkout, cart
+The part of the Checkout with items, shipping and total.
+_Avoid_: cart
 
 **Confirmation** (screens: Confirmação):
-The screen the customer returns to after Stripe. It shows the status and does not decide it.
+The page after the Checkout. It shows the status of the order and does not decide it.
 _Avoid_: success, thank you
 
 **Relay**:
-The `/api/backend` route, which passes requests from the browser on to the API.
+The `/api/backend` route, which passes sign-in and photos from the browser on to the API.
 _Avoid_: proxy (see below)
+
+**BFF**:
+The part of the site that runs on the server and talks to the API: the tRPC procedures and the Relay. It holds no business rule.
+_Avoid_: backend, API (both mean the Python server)
 
 ## Relationships
 
 - The home page has several **Sections**; each **Section** has **Product cards** or banners.
-- The purchase path is cart, **Summary**, Stripe and **Confirmation**.
+- The purchase path is cart, **Checkout** and **Confirmation**.
+- The **Checkout** contains the **Summary**.
 
 ## Flagged ambiguities
 

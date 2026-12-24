@@ -16,13 +16,14 @@ Stop and ask the owner when the task depends on an open decision (D-NN), changes
 ## Order of work for a new screen
 
 1. Schema in `src/schemas/`, compared field by field with the Pydantic schema in `../lojita-backend/schemas/`.
-2. Service in `src/services/`, which calls the API and passes the response through the schema.
-3. Hook in `src/hooks/`: `useQuery` to read, `useMutation` to write. After a write, invalidate every query that shows that data.
-4. Component, knowing only the hook.
-5. `page.tsx` with `metadata`, plus the `*-client.tsx` with the interactive part.
-6. The four states: loading, error with a retry button, empty and filled.
-7. Look at it at 360 pixels wide, then on a wide screen, then with the keyboard only.
-8. Run the gates from `AGENTS.md`.
+2. Service in `src/services/`, which calls the API. It runs only on the server (`import "server-only"`).
+3. tRPC procedure in `src/trpc/routers/`, with the schemas in `.input()` and `.output()`, calling the service.
+4. Hook in `src/hooks/`: `useQuery` to read, `useMutation` to write. After a write, invalidate every query that shows that data.
+5. Component, knowing only the hook.
+6. `page.tsx` with `metadata`, plus the `*-client.tsx` with the interactive part.
+7. The four states: loading, error with a retry button, empty and filled.
+8. Look at it at 360 pixels wide, then on a wide screen, then with the keyboard only.
+9. Run the gates from `AGENTS.md`.
 
 ## Validating forms
 
@@ -36,6 +37,8 @@ Validation here helps the person typing. The server repeats all of it and has th
 | Password at sign-in | only "not empty", so the screen does not reveal the rule or block an old password |
 | Price | above 0, at most 2 decimal places, accepts the Brazilian comma |
 | Stock and quantity | whole number; stock from 0, quantity from 1 up to the stock |
+| CPF | 11 digits with valid check digits, accepted with or without dots and dash, sent as digits only, numeric keyboard |
+| Postal code (CEP) | 8 digits, sent as digits only, numeric keyboard |
 | Offer | price below the normal one, end after start |
 | Photo | JPEG, PNG, WebP or GIF up to 15 MB, checked before the upload starts |
 | Banner link and return address | starts with `/` and not with `//` |
@@ -43,25 +46,51 @@ Validation here helps the person typing. The server repeats all of it and has th
 | Content of `localStorage` | parsed with Zod; invalid content becomes an empty cart |
 
 - The error appears next to the field, in Portuguese, linked with `aria-describedby`. What was typed stays there.
-- The submit button is disabled while sending. A double click never creates two records.
+- Every write goes through the shared hook of BR-116. Disabling the button is not enough: it only takes effect when React redraws, so the hook also refuses a second call at once. No component builds its own version.
+- An order carries a key created when the checkout opens and sent again on a retry, so the API recognises a repetition.
 - Send only the fields of the schema. Never send role, status or a product price. The total the customer saw goes with the order only for the server to compare (`BR-012`).
 
 ## Data and state
 
-- Server data lives in TanStack Query. Search, filter and page live in the address. The cart lives in `localStorage` (ADR 0003). `useState` is for what only that component needs, such as an open menu.
+- Server data lives in TanStack Query. Search, filter and page live in the address. The cart lives in a Zustand store saved in `localStorage` (ADR 0003). `useState` is for what only that component needs, such as an open menu.
+- Zustand holds what several components share and the server does not know: the cart, and in the catalogue the open filter panel and the choices not applied yet. Applying them writes to the address. Never copy products, prices or the session into a store.
+- React Context delivers the session and the stores. A store is created inside its provider, once per page load, never at the top of a file: on the server that file is shared by every visitor.
 - Every filter used by a query is part of its `queryKey`.
 - Prices are shown with `Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })` and dates in Brasília time. The site never adds up a total to charge: it shows the one the API returned.
-- The cart, order and payment screens never show a value as final while the request is loading.
+- The cart, checkout and order screens never show a value as final while the request is loading.
+- What Stripe's library answers in the browser is only a message for the person. The order status comes from the API.
 
 ## Access and security
 
 - Decide what to show from the role returned by the session request, never from something stored in the browser.
-- Signed out (401): go to sign-in and return to the same page. No permission (403): say so, without a retry button. 404: the "not found" page, also for someone else's order.
+- On a 401, the tRPC client asks for one renewal through the relay and repeats the request. Requests that fail at the same moment share one renewal. If the renewal is refused, the person is signed out.
+- The login lives in the API. The site never creates, opens, renews on its own or stores a token; the relay passes `Cookie` and every `Set-Cookie` on unchanged.
+- Signed out: go to sign-in and return to the same page. No permission (403): say so, without a retry button. 404: the "not found" page, also for someone else's order.
 - If the session check fails or times out, treat the person as signed out.
 - No `dangerouslySetInnerHTML`. Product names and descriptions are shown as text.
 - A `NEXT_PUBLIC_` variable is public. No key, internal address or token goes there, in the page's HTML or in `console.log`.
 - The route handlers in `src/app/api/` never fetch an address that came from the request; the path is joined to `BACKEND_URL` and must stay inside `/api/`.
 - A page with a signed-in person's data is never cached: `Cache-Control: private, no-store`.
+- Stripe's script loads only on the checkout, from `js.stripe.com`, never copied into the project. The security policy (CSP) allows only the addresses in the [Stripe guide](https://docs.stripe.com/security/guide).
+- The checkout asks the API for the payment and receives only a client secret. It goes neither to the address, nor to storage, nor to a log.
+
+## tRPC
+
+- It is a layer inside Next.js, not the server of the store. No price, stock, status or permission is decided in a procedure: the API decides and the procedure passes the answer on.
+- Reads are `query` and writes are `mutation`. A mutation is never retried by itself.
+- API errors keep their meaning: 401 `UNAUTHORIZED`, 403 `FORBIDDEN`, 404 `NOT_FOUND`, 409 `CONFLICT`, 422 `BAD_REQUEST` with the fields, 429 `TOO_MANY_REQUESTS`. Anything else becomes a generic message, with the details only in the server log.
+- The API sends a `code`, never a sentence. `src/lib/error-messages.ts` turns it into Portuguese, and a code it does not know gets the general message. Never show `error.message`. Every mutation handles its error.
+- A procedure never returns a token, a cookie or an internal address.
+- Sign-in, renewal, sign-out and photos go through the relay, and the webhook through its own route (ADR 0002).
+
+## Cache in Redis
+
+- Only the Next.js server uses it, inside the services of public reads: product list, product page, categories, banners and home sections.
+- Never cache the session, a role, the cart, the checkout, an order, an admin list, or any answer that depends on who asks.
+- Entries last at most 60 seconds, because an offer must leave the lists within a minute of ending (`BR-011`). A write in the admin, including a photo, clears them at once.
+- The key has the version of the format and every filter. What is read passes through the Zod schema, like an answer from the API.
+- With Redis off, slow or missing, the site asks the API directly. It never waits more than a moment for the cache.
+- The cart and the checkout always ask the API, so a list that is a minute old never decides a price or a sale.
 
 ## Look and accessibility
 

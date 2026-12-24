@@ -10,6 +10,6 @@ Sections, in this order: Context, Decision, Alternatives (optional), Rejected al
 
 | ADR | Decision |
 | --- | --- |
-| [0001](0001-browser-talks-only-to-the-site.md) | The browser talks only to the site, which relays to the API |
-| [0002](0002-tanstack-query-without-trpc.md) | TanStack Query with services, without tRPC |
-| [0003](0003-cart-in-the-browser.md) | Cart in the browser, with only product and quantity |
+| [0001](0001-browser-talks-only-to-the-site.md) | The browser talks only to the site, which relays to the API. Amended: a thin BFF, with the login cookies written by the API |
+| [0002](0002-tanstack-query-without-trpc.md) | TanStack Query with services, without tRPC. Reversed: tRPC is the layer inside Next.js, between the hooks and the API. Redis caches public lists there |
+| [0003](0003-cart-in-the-browser.md) | Cart in the browser, with only product and quantity. Amended: held by a Zustand store |
