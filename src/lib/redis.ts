@@ -1,15 +1,13 @@
 import { Redis } from "ioredis";
-
-const REDIS_ENABLED = process.env.REDIS_ENABLED === "true";
+import { getServerEnv } from "@/lib/env";
 
 let _client: Redis | null = null;
 
 function getClient(): Redis | null {
-  if (!REDIS_ENABLED) return null;
+  const { REDIS_ENABLED, REDIS_URL } = getServerEnv();
+  if (REDIS_ENABLED !== "true" || !REDIS_URL) return null;
   if (!_client) {
-    const url = process.env.REDIS_URL;
-    if (!url) return null;
-    _client = new Redis(url);
+    _client = new Redis(REDIS_URL);
   }
   return _client;
 }

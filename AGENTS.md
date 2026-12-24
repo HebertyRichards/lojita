@@ -35,7 +35,7 @@ If a task contradicts one of them, say so before changing anything. An open deci
 | Lint | `pnpm lint` | yes | fails: 7 errors, 2 warnings |
 | Build | `pnpm build` | yes | fails on `/reset-password`: `useSearchParams` outside `Suspense` |
 
-`pnpm check` does not work: it calls `next lint`, removed in Next.js 16. Step 4 fixes all three and updates this table. Until then, a change may not raise the number of errors. There are no automated tests; step 4 adds Vitest, starting with error messages and repeated clicks.
+`pnpm check` does not work: it calls `next lint`, removed in Next.js 16. Step 2B fixes the build, with the page that breaks it. Step 2C fixes lint and `pnpm check` and updates this table. Until then, a change may not raise the number of errors. There are no automated tests; step 2C adds Vitest and Playwright, in Chrome and Firefox, and makes GitHub run everything on every push and pull request.
 
 ## Rules
 
@@ -45,13 +45,16 @@ If a task contradicts one of them, say so before changing anything. An open deci
 - `any`, `as` and `!` are lint errors by owner decision. Only `as const` is allowed. Outside data goes through the schema instead of `as`.
 - Server data stays in TanStack Query, never copied into `useState` by a `useEffect`.
 - Error messages live in one file, from the API's code to the Portuguese text. Today the screens show `error.message`, which is `HTTP 401: /api/...`, and several failures show nothing.
-- `ProductForm` has no Zod resolver today, so it sends whatever was typed. Every form gets one in step 4.
+- `ProductForm` has no Zod resolver today, so it sends whatever was typed. It gets one in step 4.
 - `src/lib/redis.ts` exists and nothing uses it. As written, a request waits through many reconnections when Redis is down; step 4 gives it short timeouts before the first use.
-- Page titles and descriptions live in `src/lib/metadata.ts`.
+- Environment variables are read only through `src/lib/env.ts`, checked by `src/schemas/env.ts`. The exceptions are `NODE_ENV` and `NEXT_RUNTIME`, set by Next.js. `src/instrumentation.ts` runs the check when the server starts.
+- Page titles and descriptions live in `src/lib/metadata.ts` (BR-118). The root layout already adds the store name, so a title there never repeats it. Today they do, and the tab reads "Produtos — Loja | Loja"; step 2B fixes it.
+- Next.js calls `register()` in `src/instrumentation.ts` by itself when the server starts. No import of it exists, and it is not dead code.
+- Sentry comes in step 4 (ADR 0004). Its default settings copy request bodies, so passwords and CPF, to another company: never run its install wizard or accept the defaults.
 - Interface components come from `src/components/ui/` (shadcn over Base UI, not Radix: the props differ).
 - `proxy.ts` must be in `src/`. At the root, where it is today, Next.js ignores it and `/admin` opens without a login.
-- `src/services/http.ts` retries any request that gets a 5xx up to 3 times, including `POST`. Do not use it for orders or payment before step 4 limits retries to `GET`.
-- Pydantic sends `Decimal` as text in JSON by default, while `productSchema` expects a number. Settle one format in both repositories in backend step 3.
+- `src/services/http.ts` retries any request that gets a 5xx up to 3 times, including `POST`. Step 2B limits retries to `GET`, because a repeated sign-in would count as several wrong attempts.
+- Pydantic sends `Decimal` as text in JSON by default, while `productSchema` expects a number. Settle one format in both repositories in backend step 3B.
 - A page cannot fetch API data during the build: Railway's private network exists only while the service is running.
 - The checkout is a page of this site. Never redirect to a Stripe page and never create a card field of our own: the card and Pix fields come from Stripe's library, embedded in our page ([decision in the backend](https://github.com/HebertyRichards/lojita-backend/blob/main/docs/adr/0005-stripe-hosted-payment-confirmed-by-webhook.md)).
 - Hiding a button protects nothing. Every permission shown here must exist in the API.

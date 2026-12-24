@@ -36,7 +36,7 @@ Site of an e-commerce, with a public store and an admin area, built with Next.js
 
 ```bash
 pnpm install
-# create the .env.local file with the variables below
+cp .env.example .env.local   # and fill in the variables below
 pnpm dev
 ```
 
@@ -44,10 +44,13 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## Environment variables
 
+The server checks them when it starts, with the rules in `src/schemas/env.ts`. If one is missing or wrong, it stops and says which one and why, without showing the value.
+
 | Variable | Required | Description |
 |---|---|---|
 | `BACKEND_URL` | yes | Address of the API, such as `http://localhost:8000`. Server only, never sent to the browser |
 | `REDIS_URL` | no | Address of the cache, used from step 4. Server only. Without it the site works, with no cache |
+| `REDIS_ENABLED` | no | `true` turns the cache on. Server only |
 | `NEXT_PUBLIC_APP_URL` | no | Public address of the site, used in the page metadata |
 
 ## Scripts
