@@ -56,7 +56,7 @@ export function ProductForm({ product, onSuccess }: ProductFormProps) {
   const isPending = createProduct.isPending || updateProduct.isPending;
 
   return (
-    <Form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+    <Form form={form} onSubmit={onSubmit} className="space-y-4">
       <FormField
         control={form.control}
         name="name"

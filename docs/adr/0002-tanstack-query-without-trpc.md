@@ -55,3 +55,7 @@ What it costs:
 - Redis has no plan of its own: it uses the same US$ 5 as the site and the API. Memory costs [US$ 10 per GB a month](https://docs.railway.com/reference/pricing/plans), so 100 MB are about US$ 1.
 - A list may show a product that has just sold out for up to a minute. The cart and the checkout ask the API and refuse it.
 - If clearing fails, the old list lasts until the 60 seconds end, and then corrects itself.
+
+## Amendment (the API uses Redis for the login)
+
+"The API stops using Redis" was about a cache and holds for the cache. The API now keeps sessions, attempts and codes in Redis (backend ADR 0003). If both use the same one, the site erases only its own keys and never the whole Redis: that would sign everyone out. Whether they share it is settled in step 4, because a full cache wants to drop keys and the login must not lose any.

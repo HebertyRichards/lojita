@@ -2,7 +2,7 @@
 
 Site of an e-commerce, with a public store and an admin area, built with Next.js 16 and React 19. The API is in [lojita-backend](https://github.com/HebertyRichards/lojita-backend).
 
-> **Work in progress.** This README describes the target. Today the site has the product list, sign-in and part of the admin area. Cart, payment and orders do not exist yet, and sign-in still uses the previous login. The [release plan](docs/PRD.md) says what comes in each step.
+> **Work in progress.** This README describes the target. Today sign-in, sign-up and passwords work. The product list and part of the admin area exist, but show no products until the API has them again. Cart, payment and orders do not exist yet. The [release plan](docs/PRD.md) says what comes in each step.
 
 - [What each screen does, and the release plan](docs/PRD.md)
 - [Technical decisions](docs/adr/README.md)
@@ -22,7 +22,7 @@ Site of an e-commerce, with a public store and an admin area, built with Next.js
 | Cache | Redis, optional, only for public lists (from step 4) |
 | Components | shadcn/ui, over Base UI |
 | Styling | Tailwind CSS v4 with oklch design tokens |
-| Login | Handled by the API: a 1-hour JWT that renews itself, in HttpOnly cookies |
+| Login | Handled by the API: accounts confirmed by email, and a 1-hour JWT that renews itself, in HttpOnly cookies |
 | Payment | Our own checkout page, with Stripe's payment fields embedded |
 | Hosting | Railway |
 
@@ -63,7 +63,7 @@ pnpm lint                # ESLint
 pnpm exec tsc --noEmit   # types
 ```
 
-`pnpm build` and `pnpm lint` fail today, and `pnpm check` calls a command that Next.js 16 removed. Step 4 fixes them. The state of each command is in [AGENTS.md](AGENTS.md).
+`pnpm lint` fails today, and `pnpm check` calls a command that Next.js 16 removed. Step 2C fixes them. The state of each command is in [AGENTS.md](AGENTS.md).
 
 ## Structure
 
@@ -75,18 +75,19 @@ src/
 │   ├── admin/                   # admin area
 │   ├── reset-password/          # new password, opened from the email link
 │   └── api/
-│       ├── auth/session/        # creates, reads and removes the session cookie
 │       └── backend/[...path]/   # relay to the API
 ├── schemas/                     # Zod schemas, the only source of types
 ├── services/                    # calls to the API
 ├── hooks/                       # TanStack Query hooks
 ├── components/
-│   ├── layout/                  # header and sign-in window
+│   ├── layout/                  # header, sign-in window and entrance to the admin area
 │   ├── products/, categories/   # components of each subject
 │   └── ui/                      # shadcn/ui
-└── lib/
-    ├── api.ts                   # backendPath(): direct on the server, through the relay in the browser
-    └── metadata.ts              # title and description of each page
+├── lib/
+│   ├── api.ts                   # backendPath(): direct on the server, through the relay in the browser
+│   ├── error-messages.ts        # from the API's error code to the text on screen
+│   └── metadata.ts              # title and description of each page
+└── proxy.ts                     # sends whoever is signed out away from /admin
 ```
 
 ## How a request travels

@@ -14,7 +14,7 @@ The site of Loja, an e-commerce with a public store and an admin area. The serve
 
 Stack: Next.js 16, React 19, TypeScript strict, Tailwind v4, tRPC 11, TanStack Query 5, Zustand (from step 6), Redis as a cache, Zod 4, pnpm. Published on Railway next to the API.
 
-**The code is not there yet.** Sign-in still uses the cookies and tokens of the previous login, replaced in step 2B of the PRD. Do not extend that code outside step 2B; new code follows the ADRs.
+**The code is halfway.** Sign-in, sign-up, passwords and the entrance to the admin area are on the new login (step 2B). The product and category screens call endpoints the API does not have yet, so their lists show an error until steps 3B and 4. New code follows the ADRs.
 
 ## Where things are written down
 
@@ -27,33 +27,37 @@ If a task contradicts one of them, say so before changing anything. An open deci
 
 ## Commands
 
-| What | Command | Gate | State on 2026-12-23 |
+| What | Command | Gate | State on 2026-12-24 |
 |---|---|---|---|
 | Install | `pnpm install --frozen-lockfile` | | |
 | Run | `pnpm dev` | | needs `BACKEND_URL` |
 | Types | `pnpm exec tsc --noEmit` | yes | passes |
-| Lint | `pnpm lint` | yes | fails: 7 errors, 2 warnings |
-| Build | `pnpm build` | yes | fails on `/reset-password`: `useSearchParams` outside `Suspense` |
+| Lint | `pnpm lint` | yes | fails: 3 errors, 2 warnings |
+| Build | `pnpm build` | yes | passes |
 
-`pnpm check` does not work: it calls `next lint`, removed in Next.js 16. Step 2B fixes the build, with the page that breaks it. Step 2C fixes lint and `pnpm check` and updates this table. Until then, a change may not raise the number of errors. There are no automated tests; step 2C adds Vitest and Playwright, in Chrome and Firefox, and makes GitHub run everything on every push and pull request.
+`pnpm check` does not work: it calls `next lint`, removed in Next.js 16. Step 2C fixes lint and `pnpm check` and updates this table. Until then, a change may not raise the number of errors. There are no automated tests; step 2C adds Vitest and Playwright, in Chrome and Firefox, and makes GitHub run everything on every push and pull request.
 
 ## Rules
 
 - `page.tsx` is an async server component with `metadata`. The interactive part goes in a `*-client.tsx` next to it.
 - Data flows from the API through service (`src/services/`, server only), tRPC procedure (`src/trpc/routers/`), hook (`src/hooks/`) and component, with one schema (`src/schemas/`) checking input and output. A component never calls `fetch`. Today the hooks still call the services from the browser; step 4 changes that.
-- Types come from the schema, with `z.infer`. Do not create domain types in `src/types/`.
+- Types come from the schema, with `z.infer`. Do not create domain types in `src/types/`: it holds only shapes that are not data, such as what a React context delivers. `global.d.ts` there declares the `meta` a mutation accepts, so a misspelled mark is a type error.
 - `any`, `as` and `!` are lint errors by owner decision. Only `as const` is allowed. Outside data goes through the schema instead of `as`.
 - Server data stays in TanStack Query, never copied into `useState` by a `useEffect`.
-- Error messages live in one file, from the API's code to the Portuguese text. Today the screens show `error.message`, which is `HTTP 401: /api/...`, and several failures show nothing.
+- Error messages live in `src/lib/error-messages.ts`, from the API's code to the Portuguese text. A form shows them with `showFormError`. The product and category screens still let several failures pass in silence; step 4 fixes them.
 - `ProductForm` has no Zod resolver today, so it sends whatever was typed. It gets one in step 4.
 - `src/lib/redis.ts` exists and nothing uses it. As written, a request waits through many reconnections when Redis is down; step 4 gives it short timeouts before the first use.
 - Environment variables are read only through `src/lib/env.ts`, checked by `src/schemas/env.ts`. The exceptions are `NODE_ENV` and `NEXT_RUNTIME`, set by Next.js. `src/instrumentation.ts` runs the check when the server starts.
-- Page titles and descriptions live in `src/lib/metadata.ts` (BR-118). The root layout already adds the store name, so a title there never repeats it. Today they do, and the tab reads "Produtos — Loja | Loja"; step 2B fixes it.
+- Page titles and descriptions live in `src/lib/metadata.ts` (BR-118). The root layout adds the store name, so a title there never repeats it. The home page is the exception: Next.js does not apply the layout's template to it.
 - Next.js calls `register()` in `src/instrumentation.ts` by itself when the server starts. No import of it exists, and it is not dead code.
 - Sentry comes in step 4 (ADR 0004). Its default settings copy request bodies, so passwords and CPF, to another company: never run its install wizard or accept the defaults.
 - Interface components come from `src/components/ui/` (shadcn over Base UI, not Radix: the props differ).
-- `proxy.ts` must be in `src/`. At the root, where it is today, Next.js ignores it and `/admin` opens without a login.
-- `src/services/http.ts` retries any request that gets a 5xx up to 3 times, including `POST`. Step 2B limits retries to `GET`, because a repeated sign-in would count as several wrong attempts.
+- `proxy.ts` must be in `src/`. At the root Next.js ignores it, without a warning, and `/admin` opens without a login.
+- A login that ended is announced only in `src/lib/query-client.ts`, and a login check that failed only in `src/components/layout/LoginNotice.tsx` (BR-112). A mutation whose form shows every refusal, the end of the login included, carries `meta: { showsOwnError: true }`.
+- A read that failed is tried again at most 3 times, by owner decision, in `src/lib/query-client.ts` and nowhere else: a second loop would multiply the tries. `src/services/http.ts` repeats a request, even a write, in one case: the API answered `ACCESS_EXPIRED`, so it did nothing, and the login was renewed.
+- The page asks for the session only when the `signed_in` cookie exists (backend ADR 0003). A visitor makes no request, so a 401 in the log always means that a login expired or ended. That cookie decides only whether to ask, never what to show.
+- A new login route also goes in the list of the relay, `src/app/api/backend/[...path]/route.ts`. Anything outside the list answers 404.
+- `Form` receives the whole `form` of React Hook Form. Without it every field breaks the page when it opens.
 - Pydantic sends `Decimal` as text in JSON by default, while `productSchema` expects a number. Settle one format in both repositories in backend step 3B.
 - A page cannot fetch API data during the build: Railway's private network exists only while the service is running.
 - The checkout is a page of this site. Never redirect to a Stripe page and never create a card field of our own: the card and Pix fields come from Stripe's library, embedded in our page ([decision in the backend](https://github.com/HebertyRichards/lojita-backend/blob/main/docs/adr/0005-stripe-hosted-payment-confirmed-by-webhook.md)).
@@ -67,8 +71,11 @@ The API is the guarantee; this table is what the site can spoil.
 |---|---|---|
 | BR-102 nothing promised without a rule | `src/app/home-client.tsx`, **broken today**: it announces "até 50%" and free shipping | not covered yet |
 | BR-107 "pago" only when the server says so | the API; the screen only asks, built in step 7 | not covered yet |
-| BR-109 admin only for those who manage | the API, plus `proxy.ts`, **broken today** | not covered yet |
-| Login tokens out of reach of the page's JavaScript | **broken today**: the sign-in response passes through the page before `src/app/api/auth/session/route.ts` stores it. From step 2B the API writes the HttpOnly cookies itself and that route is removed | not covered yet |
+| BR-109 admin only for those who manage | the API, plus `src/proxy.ts` and `src/components/layout/AdminGate.tsx` | not covered yet; tried by hand in step 2B |
+| BR-121 an unconfirmed account does nothing | the API, which gives it no session; the code step in `src/components/layout/AuthModal.tsx` | the API's tests; the screen was tried by hand in step 2B |
+| BR-116 one click, one action | `src/hooks/useSingleSubmit.ts`, on the login screens; the others in step 4 | not covered yet; tried by hand in step 2B |
+| Login tokens out of reach of the page's JavaScript | the API writes HttpOnly cookies and the relay passes them on; no answer carries a token | not covered yet; tried by hand in step 2B |
+| Another site cannot act for a signed-in person | the relay refuses a write that does not come from this site; the API asks for the CSRF token | the API's tests; the relay is not covered yet |
 
 ## What the checks don't prove
 

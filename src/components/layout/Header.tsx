@@ -3,22 +3,35 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ShoppingBag, User, Menu, X } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AuthModal } from "./AuthModal";
 import { ChangePasswordModal } from "./ChangePasswordModal";
 import { useAuthContext } from "@/providers/auth";
 import { useLogout } from "@/hooks/useAuth";
+import { useSingleSubmit } from "@/hooks/useSingleSubmit";
+import { errorMessage } from "@/lib/error-messages";
+import { entersAdmin } from "@/lib/roles";
 
 const NAV_LINKS = [
   { href: "/products", label: "Produtos" },
 ] as const;
 
 export function Header() {
-  const { user } = useAuthContext();
+  const { account, status } = useAuthContext();
   const logout = useLogout();
   const [authOpen, setAuthOpen] = useState(false);
   const [changePwOpen, setChangePwOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const showsAdmin = account !== null && entersAdmin(account.role);
+
+  const { submit: signOut, isSubmitting: isSigningOut } = useSingleSubmit(async () => {
+    try {
+      await logout.mutateAsync();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  });
 
   return (
     <>
@@ -37,7 +50,7 @@ export function Header() {
                 {label}
               </Link>
             ))}
-            {user?.role === "ADMIN" && (
+            {showsAdmin && (
               <Link
                 href="/admin"
                 className="text-foreground-muted hover:text-foreground transition-colors"
@@ -47,7 +60,7 @@ export function Header() {
             )}
           </nav>
           <div className="flex items-center gap-2">
-            {user ? (
+            {account && (
               <>
                 <Button
                   variant="ghost"
@@ -56,19 +69,20 @@ export function Header() {
                   onClick={() => setChangePwOpen(true)}
                 >
                   <User className="h-4 w-4" />
-                  <span className="max-w-[120px] truncate">{user.name}</span>
+                  <span className="max-w-[120px] truncate">{account.name}</span>
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => logout.mutate()}
-                  disabled={logout.isPending}
+                  onClick={signOut}
+                  disabled={isSigningOut}
                   className="hidden md:flex"
                 >
-                  {logout.isPending ? "Saindo..." : "Sair"}
+                  {isSigningOut ? "Saindo..." : "Sair"}
                 </Button>
               </>
-            ) : (
+            )}
+            {!account && status !== "pending" && (
               <Button
                 size="sm"
                 className="hidden md:flex gradient-primary border-0 hover:opacity-90 transition-opacity"
@@ -84,6 +98,8 @@ export function Header() {
               variant="ghost"
               size="icon"
               className="md:hidden text-foreground-muted hover:text-foreground"
+              aria-label={mobileOpen ? "Fechar menu" : "Abrir menu"}
+              aria-expanded={mobileOpen}
               onClick={() => setMobileOpen((o) => !o)}
             >
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -103,7 +119,7 @@ export function Header() {
                   {label}
                 </Link>
               ))}
-              {user?.role === "ADMIN" && (
+              {showsAdmin && (
                 <Link
                   href="/admin"
                   className="text-foreground-muted hover:text-foreground py-1 transition-colors"
@@ -113,19 +129,20 @@ export function Header() {
                 </Link>
               )}
               <div className="divider my-1" />
-              {user ? (
+              {account ? (
                 <>
                   <button
                     className="text-left text-foreground-muted hover:text-foreground py-1 transition-colors"
                     onClick={() => { setChangePwOpen(true); setMobileOpen(false); }}
                   >
-                    {user.name} — Alterar senha
+                    {account.name} — Alterar senha
                   </button>
                   <button
                     className="text-left text-destructive hover:opacity-80 py-1 transition-opacity"
-                    onClick={() => logout.mutate()}
+                    onClick={signOut}
+                    disabled={isSigningOut}
                   >
-                    Sair
+                    {isSigningOut ? "Saindo..." : "Sair"}
                   </button>
                 </>
               ) : (

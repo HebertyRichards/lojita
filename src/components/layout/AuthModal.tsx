@@ -1,6 +1,6 @@
 "use client";
 
-import { useReducer, useTransition, useState } from "react";
+import { useReducer } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -14,27 +14,50 @@ import { Input } from "@/components/ui/input";
 import {
   Form,
   FormControl,
+  FormDescription,
+  FormError,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { useLogin, useRegister } from "@/hooks/useAuth";
+import {
+  useLogin,
+  useRecoverPassword,
+  useRegister,
+  useResendVerification,
+  useVerifyEmail,
+} from "@/hooks/useAuth";
+import { useSingleSubmit } from "@/hooks/useSingleSubmit";
+import { ApiError } from "@/lib/api-error";
+import { errorMessage } from "@/lib/error-messages";
+import { showFormError } from "@/lib/form-errors";
 import {
   loginSchema,
   registerSchema,
   recoverPasswordSchema,
+  verificationCodeSchema,
 } from "@/schemas/auth";
-import { recoverPassword } from "@/services/auth";
-import type { LoginInput, RegisterInput, RecoverPasswordInput } from "@/schemas/auth";
+import type {
+  LoginInput,
+  RegisterInput,
+  RecoverPasswordInput,
+  VerificationCodeInput,
+} from "@/schemas/auth";
 
-type Step = "login" | "register" | "forgot-email" | "forgot-success";
+/** The password stays only here, until the code is typed or the window closes. */
+type Unconfirmed = { credentials: LoginInput; codeWasSent: boolean };
 
-type State = { step: Step };
+type State =
+  | { step: "login" | "register" | "forgot-email" | "forgot-success" }
+  | ({ step: "confirm" } & Unconfirmed);
+
+type Step = State["step"];
 
 type Action =
   | { type: "TAB_LOGIN" }
   | { type: "TAB_REGISTER" }
+  | ({ type: "CONFIRM" } & Unconfirmed)
   | { type: "FORGOT_START" }
   | { type: "EMAIL_SENT" }
   | { type: "BACK" }
@@ -46,6 +69,12 @@ function reducer(state: State, action: Action): State {
   switch (action.type) {
     case "TAB_LOGIN":    return { step: "login" };
     case "TAB_REGISTER": return { step: "register" };
+    case "CONFIRM":
+      return {
+        step: "confirm",
+        credentials: action.credentials,
+        codeWasSent: action.codeWasSent,
+      };
     case "FORGOT_START": return { step: "forgot-email" };
     case "EMAIL_SENT":   return { step: "forgot-success" };
     case "BACK":         return { step: "login" };
@@ -56,37 +85,39 @@ function reducer(state: State, action: Action): State {
 const TITLES: Record<Step, string> = {
   login:           "Entrar",
   register:        "Criar conta",
+  confirm:         "Confirme seu e-mail",
   "forgot-email":  "Recuperar senha",
-  "forgot-success": "E-mail enviado",
+  "forgot-success": "Confira seu e-mail",
 };
 
 function LoginForm({
   onSuccess,
+  onUnconfirmed,
   onForgot,
 }: {
   onSuccess: () => void;
+  onUnconfirmed: (credentials: LoginInput) => void;
   onForgot: () => void;
 }) {
-  const loginMutation = useLogin();
-  const [error, setError] = useState<string | null>(null);
+  const login = useLogin();
 
   const form = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", password: "" },
   });
 
-  async function onSubmit(data: LoginInput) {
-    setError(null);
+  const { submit, isSubmitting } = useSingleSubmit(async (data: LoginInput) => {
     try {
-      await loginMutation.mutateAsync(data);
+      await login.mutateAsync(data);
       onSuccess();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "E-mail ou senha inválidos");
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "EMAIL_NOT_VERIFIED") onUnconfirmed(data);
+      else showFormError(form, error, ["email", "password"]);
     }
-  }
+  });
 
   return (
-    <Form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+    <Form form={form} onSubmit={submit} className="space-y-4">
       <FormField
         control={form.control}
         name="email"
@@ -113,9 +144,9 @@ function LoginForm({
           </FormItem>
         )}
       />
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      <Button type="submit" disabled={loginMutation.isPending} className="w-full">
-        {loginMutation.isPending ? "Entrando..." : "Entrar"}
+      <FormError />
+      <Button type="submit" disabled={isSubmitting} className="w-full">
+        {isSubmitting ? "Entrando..." : "Entrar"}
       </Button>
       <button
         type="button"
@@ -128,27 +159,25 @@ function LoginForm({
   );
 }
 
-function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
-  const registerMutation = useRegister();
-  const [error, setError] = useState<string | null>(null);
+function RegisterForm({ onCreated }: { onCreated: (credentials: LoginInput) => void }) {
+  const register = useRegister();
 
   const form = useForm<RegisterInput>({
     resolver: zodResolver(registerSchema),
     defaultValues: { name: "", email: "", password: "" },
   });
 
-  async function onSubmit(data: RegisterInput) {
-    setError(null);
+  const { submit, isSubmitting } = useSingleSubmit(async (data: RegisterInput) => {
     try {
-      await registerMutation.mutateAsync(data);
-      onSuccess();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro ao criar conta");
+      await register.mutateAsync(data);
+      onCreated({ email: data.email, password: data.password });
+    } catch (error) {
+      showFormError(form, error, ["name", "email", "password"]);
     }
-  }
+  });
 
   return (
-    <Form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+    <Form form={form} onSubmit={submit} className="space-y-4">
       <FormField
         control={form.control}
         name="name"
@@ -184,41 +213,127 @@ function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
             <FormControl>
               <Input type="password" autoComplete="new-password" {...field} />
             </FormControl>
+            <FormDescription>
+              8 ou mais caracteres, com letra maiúscula, letra minúscula, número e caractere especial.
+            </FormDescription>
             <FormMessage />
           </FormItem>
         )}
       />
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      <Button type="submit" disabled={registerMutation.isPending} className="w-full">
-        {registerMutation.isPending ? "Criando conta..." : "Criar conta"}
+      <FormError />
+      <Button type="submit" disabled={isSubmitting} className="w-full">
+        {isSubmitting ? "Criando conta..." : "Criar conta"}
       </Button>
     </Form>
   );
 }
 
+function ConfirmForm({
+  credentials,
+  codeWasSent,
+  onSuccess,
+  onBack,
+}: Unconfirmed & { onSuccess: () => void; onBack: () => void }) {
+  const verifyEmail = useVerifyEmail();
+  const resend = useResendVerification();
+
+  const form = useForm<VerificationCodeInput>({
+    resolver: zodResolver(verificationCodeSchema),
+    defaultValues: { code: "" },
+  });
+
+  const { submit, isSubmitting } = useSingleSubmit(async ({ code }: VerificationCodeInput) => {
+    try {
+      await verifyEmail.mutateAsync({ ...credentials, code });
+      onSuccess();
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "INVALID_VERIFICATION_CODE") {
+        form.setError("code", { message: errorMessage(error) }, { shouldFocus: true });
+      } else {
+        showFormError(form, error, ["code"]);
+      }
+    }
+  });
+
+  const { submit: sendAgain, isSubmitting: isSending } = useSingleSubmit(async () => {
+    form.clearErrors();
+    try {
+      await resend.mutateAsync(credentials.email);
+    } catch (error) {
+      showFormError(form, error, []);
+    }
+  });
+
+  return (
+    <Form form={form} onSubmit={submit} className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        {codeWasSent
+          ? "Sua conta foi criada. Para começar a usar, digite"
+          : "Esta conta ainda não foi confirmada. Peça outro código ou digite"}{" "}
+        os 6 números que enviamos para{" "}
+        <strong className="break-words text-foreground">{credentials.email}</strong>.
+      </p>
+      <FormField
+        control={form.control}
+        name="code"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>Código</FormLabel>
+            <FormControl>
+              <Input inputMode="numeric" autoComplete="one-time-code" autoFocus {...field} />
+            </FormControl>
+            <FormDescription>Ele vale por 15 minutos. Confira também o spam.</FormDescription>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormError />
+      <Button type="submit" disabled={isSubmitting} className="w-full">
+        {isSubmitting ? "Confirmando..." : "Confirmar e entrar"}
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={isSending}
+        onClick={() => void sendAgain()}
+        className="w-full"
+      >
+        {isSending ? "Pedindo..." : "Pedir outro código"}
+      </Button>
+      <p role="status" className="text-center text-sm text-muted-foreground">
+        {resend.isSuccess &&
+          "Pedido feito. O código chega em alguns minutos e só o mais novo funciona. Enviamos no máximo 1 por minuto e 5 por hora."}
+      </p>
+      <button
+        type="button"
+        onClick={onBack}
+        className="w-full text-center text-sm text-muted-foreground hover:text-foreground transition-colors"
+      >
+        Voltar para o login
+      </button>
+    </Form>
+  );
+}
+
 function ForgotEmailForm({ dispatch }: { dispatch: React.Dispatch<Action> }) {
-  const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  const recoverPassword = useRecoverPassword();
 
   const form = useForm<RecoverPasswordInput>({
     resolver: zodResolver(recoverPasswordSchema),
     defaultValues: { email: "" },
   });
 
-  function onSubmit({ email }: RecoverPasswordInput) {
-    setError(null);
-    startTransition(async () => {
-      try {
-        await recoverPassword({ email });
-        dispatch({ type: "EMAIL_SENT" });
-      } catch {
-        setError("Erro ao enviar e-mail. Tente novamente.");
-      }
-    });
-  }
+  const { submit, isSubmitting } = useSingleSubmit(async (data: RecoverPasswordInput) => {
+    try {
+      await recoverPassword.mutateAsync(data);
+      dispatch({ type: "EMAIL_SENT" });
+    } catch (error) {
+      showFormError(form, error, ["email"]);
+    }
+  });
 
   return (
-    <Form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+    <Form form={form} onSubmit={submit} className="space-y-4">
       <p className="text-sm text-muted-foreground">
         Digite seu e-mail e enviaremos um link para redefinir sua senha.
       </p>
@@ -235,9 +350,9 @@ function ForgotEmailForm({ dispatch }: { dispatch: React.Dispatch<Action> }) {
           </FormItem>
         )}
       />
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      <Button type="submit" disabled={isPending} className="w-full">
-        {isPending ? "Enviando..." : "Enviar link"}
+      <FormError />
+      <Button type="submit" disabled={isSubmitting} className="w-full">
+        {isSubmitting ? "Enviando..." : "Enviar link"}
       </Button>
       <button
         type="button"
@@ -254,7 +369,8 @@ function ForgotSuccess({ dispatch }: { dispatch: React.Dispatch<Action> }) {
   return (
     <div className="space-y-4 text-center">
       <p className="text-sm text-muted-foreground">
-        Verifique sua caixa de entrada e clique no link para redefinir sua senha.
+        Se houver uma conta com este e-mail, o link para criar uma nova senha chega em alguns
+        minutos. Ele vale por 30 minutos. Confira também o spam.
       </p>
       <Button onClick={() => dispatch({ type: "TAB_LOGIN" })} className="w-full">
         Voltar para o login
@@ -268,8 +384,7 @@ type Props = { open: boolean; onClose: () => void };
 export function AuthModal({ open, onClose }: Props) {
   const [state, dispatch] = useReducer(reducer, INITIAL);
 
-  const isForgotFlow = state.step.startsWith("forgot");
-  const showTabs = !isForgotFlow;
+  const showTabs = state.step === "login" || state.step === "register";
 
   function handleClose() {
     dispatch({ type: "CLOSE" });
@@ -314,10 +429,27 @@ export function AuthModal({ open, onClose }: Props) {
           {state.step === "login" && (
             <LoginForm
               onSuccess={handleClose}
+              onUnconfirmed={(credentials) =>
+                dispatch({ type: "CONFIRM", credentials, codeWasSent: false })
+              }
               onForgot={() => dispatch({ type: "FORGOT_START" })}
             />
           )}
-          {state.step === "register" && <RegisterForm onSuccess={handleClose} />}
+          {state.step === "register" && (
+            <RegisterForm
+              onCreated={(credentials) =>
+                dispatch({ type: "CONFIRM", credentials, codeWasSent: true })
+              }
+            />
+          )}
+          {state.step === "confirm" && (
+            <ConfirmForm
+              credentials={state.credentials}
+              codeWasSent={state.codeWasSent}
+              onSuccess={handleClose}
+              onBack={() => dispatch({ type: "BACK" })}
+            />
+          )}
           {state.step === "forgot-email" && <ForgotEmailForm dispatch={dispatch} />}
           {state.step === "forgot-success" && <ForgotSuccess dispatch={dispatch} />}
         </div>

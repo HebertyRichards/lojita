@@ -1,92 +1,80 @@
 import { backendPath } from "@/lib/api";
+import { ApiError } from "@/lib/api-error";
 
-const MAX_ATTEMPTS = 3;
+type Method = "GET" | "POST" | "PUT" | "DELETE";
+type Options = { body?: unknown; csrfToken?: string };
 
-function isClientError(status: number): boolean {
-  return status >= 400 && status < 500;
+const TIMEOUT = 20_000;
+const WAIT_FOR_THE_OTHER_TAB = 500;
+
+function wait(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let lastError: Error = new Error("Unknown error");
+async function send(method: Method, path: string, options: Options = {}): Promise<Response> {
+  const headers = new Headers();
+  if (options.body !== undefined) headers.set("Content-Type", "application/json");
+  if (options.csrfToken) headers.set("X-CSRF-Token", options.csrfToken);
 
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    try {
-      const res = await fetch(backendPath(path), { credentials: "include", ...init });
-      if (!res.ok) {
-        const err = new Error(`HTTP ${res.status}: ${path}`);
-        if (isClientError(res.status)) throw err;
-        lastError = err;
-        continue;
-      }
-      if (res.status === 204 || res.headers.get("content-length") === "0") {
-        return undefined as T;
-      }
-      const data: T = await res.json();
-      return data;
-    } catch (err) {
-      if (err instanceof Error && err.message.startsWith("HTTP 4")) throw err;
-      lastError = err instanceof Error ? err : new Error(String(err));
-    }
+  const response = await fetch(backendPath(path), {
+    method,
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    signal: AbortSignal.timeout(TIMEOUT),
+  }).catch(() => {
+    throw ApiError.noAnswer();
+  });
+  if (!response.ok) throw await ApiError.from(response);
+  return response;
+}
+
+async function renew(): Promise<void> {
+  try {
+    await send("POST", "/api/auth/refresh");
+  } catch (error) {
+    if (!(error instanceof ApiError && error.code === "ALREADY_RENEWED")) throw error;
+    // Another tab renewed first. Its new cookies are for this one too, and are about to arrive.
+    await wait(WAIT_FOR_THE_OTHER_TAB);
   }
-
-  throw lastError;
 }
 
-async function requestVoid(path: string, init?: RequestInit): Promise<void> {
-  let lastError: Error = new Error("Unknown error");
+let renewal: Promise<void> | undefined;
 
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    try {
-      const res = await fetch(backendPath(path), { credentials: "include", ...init });
-      if (!res.ok) {
-        const err = new Error(`HTTP ${res.status}: ${path}`);
-        if (isClientError(res.status)) throw err;
-        lastError = err;
-        continue;
-      }
-      return;
-    } catch (err) {
-      if (err instanceof Error && err.message.startsWith("HTTP 4")) throw err;
-      lastError = err instanceof Error ? err : new Error(String(err));
-    }
-  }
-
-  throw lastError;
+/** Requests that fail together wait for the same renewal. */
+function renewOnce(): Promise<void> {
+  renewal ??= renew().finally(() => {
+    renewal = undefined;
+  });
+  return renewal;
 }
 
-function bearer(token: string): Record<string, string> {
-  return { Authorization: `Bearer ${token}` };
+async function request<T>(method: Method, path: string, options?: Options): Promise<T> {
+  const response = await send(method, path, options).catch(async (error: unknown) => {
+    if (!(error instanceof ApiError && error.code === "ACCESS_EXPIRED")) throw error;
+    // The API refused before doing anything, so even a write can be sent again.
+    await renewOnce();
+    return send(method, path, options);
+  });
+  const text = await response.text();
+  const data: T = text ? JSON.parse(text) : undefined;
+  return data;
 }
 
-function json(token?: string): Record<string, string> {
-  return { "Content-Type": "application/json", ...(token ? bearer(token) : {}) };
-}
-
+/** Repeats nothing after a failure. src/lib/query-client.ts does it, and only for reads. */
 export const http = {
-  get<T>(path: string, token?: string): Promise<T> {
-    return request<T>(path, { headers: token ? bearer(token) : {} });
+  get<T>(path: string): Promise<T> {
+    return request<T>("GET", path);
   },
 
-  post<T>(path: string, body: unknown, token?: string): Promise<T> {
-    return request<T>(path, {
-      method: "POST",
-      headers: json(token),
-      body: JSON.stringify(body),
-    });
+  post<T>(path: string, body?: unknown, csrfToken?: string): Promise<T> {
+    return request<T>("POST", path, { body, csrfToken });
   },
 
-  put<T>(path: string, body: unknown, token?: string): Promise<T> {
-    return request<T>(path, {
-      method: "PUT",
-      headers: json(token),
-      body: JSON.stringify(body),
-    });
+  put<T>(path: string, body?: unknown, csrfToken?: string): Promise<T> {
+    return request<T>("PUT", path, { body, csrfToken });
   },
 
-  delete(path: string, token?: string): Promise<void> {
-    return requestVoid(path, {
-      method: "DELETE",
-      headers: token ? bearer(token) : {},
-    });
+  delete(path: string, csrfToken?: string): Promise<void> {
+    return request<void>("DELETE", path, { csrfToken });
   },
 };

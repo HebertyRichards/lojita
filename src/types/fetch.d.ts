@@ -1,3 +1,0 @@
-interface RequestInit {
-  duplex?: "half";
-}
