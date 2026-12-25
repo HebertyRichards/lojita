@@ -125,7 +125,7 @@ jobs:
             lojita/test-results
           retention-days: 7
 
-  # Only warns: the known alerts leave in step 2D.
+  # Not required to merge: a new alert can appear without any change here.
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -135,4 +135,3 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm audit --prod
-        continue-on-error: true

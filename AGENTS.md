@@ -1,7 +1,11 @@
 <!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
 <!-- END:nextjs-agent-rules -->
 
 # AGENTS.md
@@ -40,7 +44,7 @@ If a task contradicts one of them, say so before changing anything. An open deci
 
 `pnpm test:browser` opens the built site in Chrome and Firefox, on a wide screen and at 360 pixels, with the real API. It starts both servers itself and needs `pnpm build` before, `uv`, the backend in the sibling folder and a Postgres only for tests in `TEST_DATABASE_URL`: every table in it is erased.
 
-GitHub runs all of this on every pull request and on `main` (`.github/workflows/ci.yml`), with the backend branch of the same name, or `main` when there is none. `pnpm audit --prod` runs there too and only warns until step 2D.
+GitHub runs all of this on every pull request and on `main` (`.github/workflows/ci.yml`), with the backend branch of the same name, or `main` when there is none. `pnpm audit --prod` runs there too. It turns red on any alert in a production package, but does not block the merge, because a new alert can appear without any change here.
 
 ## Rules
 
@@ -95,3 +99,11 @@ The API is the guarantee; this table is what the site can spoil.
 
 - Types, lint, unit tests and build ran and the output was shown, with old failures separated from new ones.
 - The PRD, `CONTEXT.md` or an ADR changed in the same change when a rule, a term or a decision changed, and the step status in the PRD is current.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
