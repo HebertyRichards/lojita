@@ -6,7 +6,7 @@ import { ArrowRight, Tag, Truck, ShieldCheck } from "lucide-react";
 import { ProductSearch } from "@/components/products/ProductSearch";
 import { FeaturedProducts } from "@/components/products/FeaturedProducts";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useFeaturedProducts } from "@/hooks/useFeaturedProducts";
 

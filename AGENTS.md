@@ -32,16 +32,21 @@ If a task contradicts one of them, say so before changing anything. An open deci
 | Install | `pnpm install --frozen-lockfile` | | |
 | Run | `pnpm dev` | | needs `BACKEND_URL` |
 | Types | `pnpm exec tsc --noEmit` | yes | passes |
-| Lint | `pnpm lint` | yes | fails: 3 errors, 2 warnings |
+| Lint | `pnpm lint` | yes | passes, with 1 warning: the product photo without `next/image`, until step 4 |
+| Types and lint | `pnpm check` | | passes |
+| Unit tests | `pnpm test` | yes | passes |
 | Build | `pnpm build` | yes | passes |
+| Browser tests | `pnpm test:browser` | on GitHub | passes |
 
-`pnpm check` does not work: it calls `next lint`, removed in Next.js 16. Step 2C fixes lint and `pnpm check` and updates this table. Until then, a change may not raise the number of errors. There are no automated tests; step 2C adds Vitest and Playwright, in Chrome and Firefox, and makes GitHub run everything on every push and pull request.
+`pnpm test:browser` opens the built site in Chrome and Firefox, on a wide screen and at 360 pixels, with the real API. It starts both servers itself and needs `pnpm build` before, `uv`, the backend in the sibling folder and a Postgres only for tests in `TEST_DATABASE_URL`: every table in it is erased.
+
+GitHub runs all of this on every pull request and on `main` (`.github/workflows/ci.yml`), with the backend branch of the same name, or `main` when there is none. `pnpm audit --prod` runs there too and only warns until step 2D.
 
 ## Rules
 
 - `page.tsx` is an async server component with `metadata`. The interactive part goes in a `*-client.tsx` next to it.
 - Data flows from the API through service (`src/services/`, server only), tRPC procedure (`src/trpc/routers/`), hook (`src/hooks/`) and component, with one schema (`src/schemas/`) checking input and output. A component never calls `fetch`. Today the hooks still call the services from the browser; step 4 changes that.
-- Types come from the schema, with `z.infer`. Do not create domain types in `src/types/`: it holds only shapes that are not data, such as what a React context delivers. `global.d.ts` there declares the `meta` a mutation accepts, so a misspelled mark is a type error.
+- Types come from the schema, with `z.infer`. Do not create domain types in `src/types/`: it holds only shapes that are not data, such as what a React context delivers. `global.d.ts` there declares the `meta` a mutation accepts, so a misspelled mark is a type error, and lets `style` take CSS variables without `as`.
 - `any`, `as` and `!` are lint errors by owner decision. Only `as const` is allowed. Outside data goes through the schema instead of `as`.
 - Server data stays in TanStack Query, never copied into `useState` by a `useEffect`.
 - Error messages live in `src/lib/error-messages.ts`, from the API's code to the Portuguese text. A form shows them with `showFormError`. The product and category screens still let several failures pass in silence; step 4 fixes them.
@@ -71,19 +76,22 @@ The API is the guarantee; this table is what the site can spoil.
 |---|---|---|
 | BR-102 nothing promised without a rule | `src/app/home-client.tsx`, **broken today**: it announces "até 50%" and free shipping | not covered yet |
 | BR-107 "pago" only when the server says so | the API; the screen only asks, built in step 7 | not covered yet |
-| BR-109 admin only for those who manage | the API, plus `src/proxy.ts` and `src/components/layout/AdminGate.tsx` | not covered yet; tried by hand in step 2B |
-| BR-121 an unconfirmed account does nothing | the API, which gives it no session; the code step in `src/components/layout/AuthModal.tsx` | the API's tests; the screen was tried by hand in step 2B |
-| BR-116 one click, one action | `src/hooks/useSingleSubmit.ts`, on the login screens; the others in step 4 | not covered yet; tried by hand in step 2B |
-| Login tokens out of reach of the page's JavaScript | the API writes HttpOnly cookies and the relay passes them on; no answer carries a token | not covered yet; tried by hand in step 2B |
-| Another site cannot act for a signed-in person | the relay refuses a write that does not come from this site; the API asks for the CSRF token | the API's tests; the relay is not covered yet |
+| BR-109 admin only for those who manage | the API, plus `src/proxy.ts` and `src/components/layout/AdminGate.tsx` | `tests/unit/proxy.test.ts`, `tests/browser/admin.spec.ts` |
+| BR-121 an unconfirmed account does nothing | the API, which gives it no session; the code step in `src/components/layout/AuthModal.tsx` | the API's tests, `tests/browser/account.spec.ts` |
+| BR-116 one click, one action | `src/hooks/useSingleSubmit.ts`, on the login screens; the others in step 4 | `tests/unit/single-submit.test.ts`, `tests/unit/http.test.ts`, `tests/browser/account.spec.ts` |
+| Login tokens out of reach of the page's JavaScript | the API writes HttpOnly cookies and the relay passes them on; no answer carries a token | `tests/unit/relay.test.ts`, `tests/browser/login.spec.ts` |
+| Another site cannot act for a signed-in person | the relay refuses a write that does not come from this site; the API asks for the CSRF token | the API's tests, `tests/unit/relay.test.ts` |
 
 ## What the checks don't prove
 
 - Types and lint do not catch a difference between a schema here and the one in the API.
-- The build opens no screen. A visual change is checked at 360 pixels wide.
+- The build opens no screen, and the browser tests do not judge the look. A visual change is checked by eye at 360 pixels wide.
+- The browser tests leave out the product and category lists, which fail until steps 3B and 4, and Safari.
+- They run on `localhost` without HTTPS, and no email leaves: the messages go to a file.
+- A change only in the API is tried against the site at the next pull request here, or by running the workflow by hand.
 - The Railway deploy has never been tested.
 
 ## Done when
 
-- Types, lint and build ran and the output was shown, with old failures separated from new ones.
+- Types, lint, unit tests and build ran and the output was shown, with old failures separated from new ones.
 - The PRD, `CONTEXT.md` or an ADR changed in the same change when a rule, a term or a decision changed, and the step status in the PRD is current.

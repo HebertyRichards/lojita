@@ -1,4 +1,5 @@
 import { Redis } from "ioredis";
+import type { z } from "zod";
 import { getServerEnv } from "@/lib/env";
 
 let _client: Redis | null = null;
@@ -12,13 +13,16 @@ function getClient(): Redis | null {
   return _client;
 }
 
-export async function getCached<T>(key: string): Promise<T | null> {
+export async function getCached<Schema extends z.ZodType>(
+  key: string,
+  schema: Schema
+): Promise<z.infer<Schema> | null> {
   const client = getClient();
   if (!client) return null;
   try {
     const raw = await client.get(key);
     if (!raw) return null;
-    return JSON.parse(raw) as T;
+    return schema.parse(JSON.parse(raw));
   } catch {
     return null;
   }

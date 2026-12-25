@@ -28,8 +28,8 @@ Site of an e-commerce, with a public store and an admin area, built with Next.js
 
 ## Requirements
 
-- Node.js 20.9 or newer
-- pnpm 9 or newer
+- Node.js 24 or newer
+- pnpm 12.30.1, the version pinned in `package.json`
 - The [API](https://github.com/HebertyRichards/lojita-backend) running
 
 ## Setup
@@ -61,9 +61,14 @@ pnpm build               # production build
 pnpm start               # production server
 pnpm lint                # ESLint
 pnpm exec tsc --noEmit   # types
+pnpm check               # types and ESLint
+pnpm test                # unit tests (Vitest)
+pnpm test:browser        # the built site in Chrome and Firefox, with the real API (Playwright)
 ```
 
-`pnpm lint` fails today, and `pnpm check` calls a command that Next.js 16 removed. Step 2C fixes them. The state of each command is in [AGENTS.md](AGENTS.md).
+The browser tests need `pnpm build` before, [uv](https://docs.astral.sh/uv/), `lojita-backend` in the sibling folder and a Postgres only for tests in `TEST_DATABASE_URL`, because they erase every table in it. They use the Google Chrome of the machine; Firefox comes from `pnpm exec playwright install firefox`.
+
+GitHub runs all of them on every pull request and on `main`. The state of each command is in [AGENTS.md](AGENTS.md).
 
 ## Structure
 
